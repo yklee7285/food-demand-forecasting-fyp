@@ -36,7 +36,7 @@ with acc:
     cols = ["MAE", "RMSE", "SMAPE (%)", "R2", "Training time (s)", "Accuracy (%)"]
     show = res[cols].rename(columns={"R2": "R²", "Accuracy (%)": "Accuracy = 100 − MAPE (%)"})
     st.dataframe(show.style.format("{:,.2f}").format("{:.3f}", subset=["R²"]).apply(
-        lambda r: ["font-weight:bold;background-color:rgba(29,78,216,.12)" if r.name.startswith("Stacking 1") else "" for _ in r],
+        lambda r: ["font-weight:bold;background-color:rgba(109,40,217,.14)" if r.name.startswith("Stacking 1") else "" for _ in r],
         axis=1), width="stretch")
     st.caption("The dashboard uses Stacking 1 (highlighted). Errors are in meals. Accuracy = 100 − MAPE is the paper's metric, "
                "shown for comparison only. Stacking training times cover the stack only.")

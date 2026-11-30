@@ -1,10 +1,19 @@
 [theme]
 base = "light"
-primaryColor = "#1d4ed8"
-backgroundColor = "#f5f6f8"
-secondaryBackgroundColor = "#ffffff"
-textColor = "#1f2937"
-font = "sans serif"
+primaryColor = "#6d28d9"
+backgroundColor = "#f6f3ff"
+secondaryBackgroundColor = "#ede9fe"
+textColor = "#1e1033"
+linkColor = "#6d28d9"
+violetColor = "#6d28d9"
+orangeColor = "#d97706"
+font = "Inter, 'Segoe UI', sans-serif"
+headingFont = "'Bricolage Grotesque', 'Segoe UI', sans-serif"
+baseRadius = "large"
+buttonRadius = "full"
+borderColor = "#c4b5fd"
+showWidgetBorder = true
+chartCategoricalColors = ["#6d28d9", "#d97706", "#a59bc4", "#1e1033"]
 
 [client]
 toolbarMode = "minimal"

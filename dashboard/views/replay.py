@@ -1,0 +1,84 @@
+"""Replay: the past days played back one by one, as if the canteen had followed the plan, for presentations."""
+import streamlit as st
+
+import play
+import ui
+
+SPEEDS = {"1 day a second": (1.0, 1), "2 days a second": (0.5, 1), "Week by week": (1.0, 6)}
+
+
+@st.cache_data(show_spinner="Getting the replay ready...")
+def load(level):
+    return play.replay(level)
+
+
+level = st.session_state.get("level", 80)
+out, events = load(level / 100)
+last = len(out) - 1
+months = round((out["Date"].iloc[-1] - out["Date"].iloc[0]).days / 30.4)
+ss = st.session_state
+ss.setdefault("replay_i", 0)
+ss.setdefault("playing", False)
+
+ui.header("Replay · for presentations", f"{months} months in about a minute",
+          f"The {len(out)} days from {out['Date'].iloc[0]:%d %b} to {out['Date'].iloc[-1]:%d %b %Y}, played back as if the "
+          f"canteen had prepared the amount suggested each day (enough food on about {level} % of days).")
+
+
+def toggle():
+    if ss.replay_i >= last:
+        ss.replay_i = 0
+    ss.playing = not ss.playing
+
+
+def restart():
+    ss.replay_i, ss.playing = 0, False
+
+
+c1, c2, c3 = st.columns([1, 1, 3], vertical_alignment="center")
+c1.button("Pause" if ss.playing else "Play", key="replay_play", type="primary", on_click=toggle,
+          icon=":material/pause:" if ss.playing else ":material/play_arrow:")
+c2.button("Restart", key="replay_restart", on_click=restart, icon=":material/replay:")
+speed = c3.segmented_control("Speed", list(SPEEDS), default="2 days a second", key="replay_speed", label_visibility="collapsed")
+interval, step = SPEEDS[speed or "2 days a second"]
+
+
+@st.fragment(run_every=interval if ss.playing else None)
+def stage():
+    # Moves the replay on by one step each tick while playing, then draws the day reached so far
+    if ss.playing:
+        if ss.replay_i >= last:
+            ss.playing = False
+            st.rerun()
+        ss.replay_i = min(ss.replay_i + step, last)
+    i = ss.replay_i
+    st.slider("Day", 0, last, key="replay_i", label_visibility="collapsed")
+    now = out.iloc[: i + 1]
+    r = now.iloc[-1]
+    mood, message = play.mood(now)
+    ui.html(f'<div class="greet">{ui.mascot(mood, 72)}<div><div class="hi">Now showing · day {i + 1} of {len(out)}</div>'
+            f'<div class="date" style="font-size:1.7rem">{r["Date"]:%A %d %B}</div>'
+            f'<div class="bubble">{message}</div></div></div>')
+    left, right = st.columns([2, 1], gap="medium")
+    with left, st.container(key="card_replay_chart"):
+        st.markdown("#### Meals sold and forecast, drawing day by day")
+        frame = now.drop(columns="Forecast").rename(columns={"Sold": "Meals sold", "Expected": "Forecast"})[["Date", "Meals sold", "Forecast", "Low", "High"]]
+        ui.chart(ui.sold_vs_forecast(frame, domain=(out["Date"].iloc[0], out["Date"].iloc[-1])), 360)
+    with right:
+        saved = r["Saved"]
+        ui.tiles([{"value": abs(saved), "label": "fewer meals thrown away so far" if saved >= 0 else "more meals left over so far",
+                   "sub": f"compared with cooking the same {ui.n(play.fixed_amount())} meals every day", "kind": "big"}],
+                 animate=False, columns="1fr")
+        ui.stat("Days with enough food", f"{int(r['Enough so far'])} / {i + 1}")
+        ui.stat("Streak", f"{int(r['Streak'])} days", "in a row with enough food")
+    st.markdown("#### What happened")
+    seen = [e for e in events if e[0] <= i][-6:][::-1]
+    if seen:
+        ui.events(seen)
+    else:
+        st.caption("Unusual days, new terms and close forecasts appear here as the replay runs.")
+
+
+stage()
+st.caption(f"A close forecast means sales within {play.SHARP} meals of the expected number. Unusual days are the ones "
+           f"far outside the expected range, about 1 in 20 days. Leftovers and shortfalls use the suggested amount.")

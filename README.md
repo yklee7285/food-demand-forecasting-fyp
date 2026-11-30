@@ -24,7 +24,7 @@ Models used: Random Forest, XGBoost, SVR, LSTM and two stacking ensembles.
 
 ## Dashboard
 
-`dashboard/` contains a Streamlit dashboard for canteen staff. Each day it shows how many meals to prepare and why; at the end of the day staff record the meals sold, and the next forecast uses them. It also tracks leftovers, flags unusual days, prints a kitchen prep sheet and has a what-if tool and a performance page. It uses the stacking ensemble (Random Forest, XGBoost and SVR) trained in `notebooks/synthetic_canteen/canteen_methodology_improved.ipynb`.
+`dashboard/` contains PlatePlan, a Streamlit dashboard for canteen staff. Each day it shows how many meals to prepare and why; at the end of the day staff record the meals sold, and the next forecast uses them. It also shows the food and money saved, tracks leftovers, flags unusual days, prints a kitchen prep sheet, has a kitchen display, streaks and badges, a what-if tool, a replay of past days and a performance page. It uses the stacking ensemble (Random Forest, XGBoost and SVR) trained in `notebooks/synthetic_canteen/canteen_methodology_improved.ipynb`.
 
 On Windows, double-click `run_dashboard.bat` (needs Python 3.13). Or run:
 

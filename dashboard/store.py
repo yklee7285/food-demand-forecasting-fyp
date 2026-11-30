@@ -9,6 +9,7 @@ import model
 DATA = Path(__file__).resolve().parent / "data"
 LOG = Path(os.environ.get("DASHBOARD_LOG", DATA / "daily_log.csv"))
 CLOSED = Path(os.environ.get("DASHBOARD_CLOSED", DATA / "closed_days.csv"))
+GUESSES = Path(os.environ.get("DASHBOARD_GUESSES", DATA / "guesses.csv"))
 COLUMNS = ["Date", "Period", "Forecast", "Plan", "Adjustment (%)", "Note", "Prepared", "Sold"]
 MAX_MEALS = 50_000      # entries above this are refused as typing mistakes
 
@@ -134,6 +135,25 @@ def reopen(day):
     _write(frame[frame["Date"] != pd.Timestamp(day)], CLOSED)
 
 
+# ---------- Beat the forecast ----------
+
+def guesses():
+    # Staff guesses of a day's meals sold, one per day
+    if not GUESSES.exists():
+        return pd.DataFrame(columns=["Date", "Guess"])
+    frame = pd.read_csv(GUESSES, parse_dates=["Date"])
+    return frame.sort_values("Date").reset_index(drop=True)
+
+
+def save_guess(day, guess):
+    # Store or replace the staff guess for a day that is not yet recorded
+    if guess is None or not float(guess).is_integer() or not 0 <= guess <= MAX_MEALS:
+        raise ValueError(f"A guess must be a whole number from 0 to {MAX_MEALS:,}.")
+    frame = guesses()
+    frame = frame[frame["Date"] != pd.Timestamp(day)]
+    _write(pd.concat([frame, pd.DataFrame([{"Date": pd.Timestamp(day), "Guess": int(guess)}])], ignore_index=True), GUESSES)
+
+
 # ---------- Today ----------
 
 def current_day():
@@ -146,7 +166,7 @@ def current_day():
 
 
 def reset():
-    # Delete every recorded day and closed day
-    for path in (LOG, CLOSED):
+    # Delete every recorded day, closed day and guess
+    for path in (LOG, CLOSED, GUESSES):
         if path.exists():
             path.unlink()

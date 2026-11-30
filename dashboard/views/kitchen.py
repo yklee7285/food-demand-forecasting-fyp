@@ -1,0 +1,61 @@
+"""Kitchen display: today's amount to prepare in large type on a dark screen, refreshed every minute."""
+from datetime import datetime
+
+import streamlit as st
+
+import insights
+import model
+import play
+import store
+import ui
+
+st.markdown("<style>.stApp{background:#1a0b3d!important;background-image:none!important}"
+            "header[data-testid='stHeader']{background:#1a0b3d}header[data-testid='stHeader'] *{color:#ddd6fe}"
+            "[data-testid='stSidebar'],[data-testid='stSidebarCollapsedControl']{display:none}"
+            ".stApp :is(p,h1,h2,h3){color:#fff}.chip{font-size:1.2rem}"
+            "[data-testid='stPageLink'] a{background:#2e1a5c!important;border-color:#c4b5fd!important}"
+            "[data-testid='stPageLink'] *{color:#fff!important}</style>", unsafe_allow_html=True)
+
+
+@st.fragment(run_every="60s")
+def board():
+    # Re-reads the records every minute so the screen moves on after the end-of-day record
+    day = store.current_day()
+    level = st.session_state.get("level", 80)
+    closed = store.closed_days()
+    period = model.period_of(day) or st.session_state.get(f"period_{day.date()}", model.PERIODS[0])
+    sales = store.sales()
+    cond = model.conditions(day, sales, period=period)
+    fc = model.forecast(cond)
+    adjustment, note = st.session_state.get(f"adj_{day.date()}", (0, ""))
+    expected = fc * (1 + adjustment / 100)
+    lo, hi = insights.likely_range(expected)
+    prepare = insights.plan(fc, level / 100, adjustment)
+    _, contrib = ui.explain(tuple(cond.items()))
+
+    t1, t2 = st.columns([3, 1], vertical_alignment="center")
+    t1.markdown(f'<div class="kitchen"><div class="lab">PlatePlan · Kitchen display</div>'
+                f'<div class="sub">{day:%A %d %B} · {play.PERIOD_CHIP.get(period, period)}</div></div>', unsafe_allow_html=True)
+    t2.markdown(f'<div class="kitchen" style="text-align:right"><div class="num" style="font-size:3rem">{datetime.now():%H:%M}</div></div>',
+                unsafe_allow_html=True)
+    c1, c2 = st.columns([3, 2], gap="large")
+    c1.markdown(f'<div class="kitchen"><div class="lab">Prepare</div><div class="num">{ui.n(prepare)}</div>'
+                f'<div class="sub">meals today</div></div>', unsafe_allow_html=True)
+    with c1:
+        ui.chips(play.reason_chips(contrib, cond) + ([(f"Special day: {note}", "gold")] if adjustment else []))
+    c2.markdown(f'<div class="kitchen" style="margin-top:2rem"><div class="lab">Expected to sell</div>'
+                f'<div class="num" style="font-size:4.5rem">{ui.n(insights.rnd(expected, 10))}</div>'
+                f'<div class="sub">likely {ui.n(insights.rnd(lo, 10))} – {ui.n(insights.rnd(hi, 10))}</div></div>',
+                unsafe_allow_html=True)
+    rest = model.week_ahead(day, sales, 6, period=period, closed=closed["Date"]).iloc[1:]
+    st.markdown('<div class="kitchen"><div class="lab" style="margin-top:1.5rem">Rest of the week</div></div>', unsafe_allow_html=True)
+    cols = st.columns(max(len(rest), 1))
+    for col, r in zip(cols, rest.itertuples()):
+        col.markdown(f'<div class="kday"><div class="d">{r.Date:%a}</div><div class="v">{ui.n(round(r.Forecast, -1))}</div></div>',
+                     unsafe_allow_html=True)
+
+
+board()
+st.write("")
+st.page_link("views/today.py", label="Exit kitchen mode", icon=":material/close:")
+st.caption("Updates automatically after the end-of-day record · large text for viewing from across the kitchen")

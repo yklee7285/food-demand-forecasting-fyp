@@ -186,7 +186,7 @@ def alerts(out, level=DEFAULT_LEVEL):
             found.append(("explained", f"Explained: {r['Date']:%a %d %b}", f"{what} Note: {r['Note']}"))
         else:
             found.append(("warning", f"Unusual day: {r['Date']:%a %d %b}",
-                          f"{what} That is far outside the expected range. Add a note in the table on the Records page "
+                          f"{what} That is far outside the expected range. Add a note in the table on the Impact page "
                           f"if you know why (for example an event), or correct the number if it was typed wrongly."))
     ordinary = out[out["Counted"]]
     last7 = ordinary.tail(SHORT_DAYS)

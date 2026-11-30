@@ -17,14 +17,17 @@ def fresh_log(tmp_path, monkeypatch):
     # Every test starts with an empty daily log in a temporary folder
     monkeypatch.setenv("DASHBOARD_LOG", str(tmp_path / "log.csv"))
     monkeypatch.setenv("DASHBOARD_CLOSED", str(tmp_path / "closed.csv"))
+    monkeypatch.setenv("DASHBOARD_GUESSES", str(tmp_path / "guesses.csv"))
     import store
     monkeypatch.setattr(store, "LOG", tmp_path / "log.csv")
     monkeypatch.setattr(store, "CLOSED", tmp_path / "closed.csv")
+    monkeypatch.setattr(store, "GUESSES", tmp_path / "guesses.csv")
     yield
 
 
 import insights  # noqa: E402
 import model  # noqa: E402
+import play  # noqa: E402
 import store  # noqa: E402
 
 
@@ -219,7 +222,7 @@ def test_prep_sheet():
 
 # ---------- Pages ----------
 
-STAFF_PAGES = ["pages/today.py", "pages/records.py", "pages/what_if.py"]
+STAFF_PAGES = ["views/today.py", "views/records.py", "views/what_if.py", "views/replay.py", "views/kitchen.py"]
 JARGON = r"\b(SHAP|LIME|MAE|RMSE|SMAPE|R²|R2|Ridge|regression|algorithm|lag|lags|percentile|out-of-fold|stacking|model|XGBoost|SVR|dataset)\b"
 
 
@@ -256,7 +259,7 @@ def test_staff_pages_load_without_jargon():
 def test_performance_page_loads():
     at = app_test()
     at.run()
-    at.switch_page("pages/performance.py").run()
+    at.switch_page("views/performance.py").run()
     assert not at.exception
     at.button(key="lime").click().run()
     assert not at.exception
@@ -273,3 +276,81 @@ def test_record_through_the_page():
     assert store.current_day() == pd.Timestamp("2026-08-08")
     at.button(key="undo").click().run()
     assert store.load().empty
+
+
+def test_impact_measures():
+    # Fewer meals thrown away and money saved against cooking the same amount every day, over all past days
+    out, events = play.replay()
+    imp = play.impact(out)
+    assert imp["fixed"] == round(model.csv("oof_residuals")["Actual"].mean())
+    assert imp["meals_saved"] == imp["fixed_leftover"] - imp["leftover"] == out["Saved"].iloc[-1]
+    assert imp["waste_reduction"] == pytest.approx(100 * imp["meals_saved"] / imp["fixed_leftover"])
+    assert imp["prepared"] == imp["eaten"] + imp["leftover"]
+    assert 0 < imp["waste_reduction"] < 100 and 0 < imp["money_reduction"] < 100
+    assert len(out) == len(model.csv("test_predictions")) and events
+
+
+def test_streak_rings_and_mood():
+    out = insights.outcomes(pd.DataFrame())
+    assert play.mood(out)[0] == "hello"
+    record_recorded_days(6)
+    out = insights.outcomes(store.load())
+    expected = 0
+    for short in out["Short"][::-1]:
+        if short > 0:
+            break
+        expected += 1
+    assert play.streak(out) == expected
+    r = play.rings(out)
+    assert r["recorded"] <= r["open_days"] <= 6 and r["enough"] <= r["recorded"]
+    assert play.mood(out)[0] in {"happy", "okay", "worried"}
+
+
+def test_guesses_and_beat_the_forecast():
+    day = store.current_day()
+    store.save_guess(day, 6000)
+    store.save_guess(day, 6500)                               # a second guess replaces the first
+    assert store.guesses()["Guess"].tolist() == [6500]
+    for bad in (-1, 50_001, 12.5):
+        with pytest.raises(ValueError):
+            store.save_guess(day, bad)
+    record_recorded_days(1)
+    out = insights.outcomes(store.load())
+    res = play.beat(out, store.guesses())
+    sold, exp = out["Sold"].iloc[0], out["Expected"].iloc[0]
+    want = "Team" if abs(6500 - sold) < abs(exp - sold) else "Forecast" if abs(6500 - sold) > abs(exp - sold) else "Tie"
+    assert res["Winner"].tolist() == [want]
+    assert sum(play.beat_score(res).values()) == 1
+
+
+def test_badges_and_week_review():
+    record_recorded_days(6)
+    out = insights.outcomes(store.load())
+    found = play.badges(out, play.beat(out, store.guesses()))
+    assert len(found) == 8 and found[0]["name"] == "First week" and found[0]["earned"]
+    assert not next(b for b in found if b["name"] == "Thirty days")["earned"]
+    monday = out["Date"].iloc[0] - pd.Timedelta(days=out["Date"].iloc[0].dayofweek)
+    rev = play.week_review(out, pd.DataFrame(columns=["Date", "Winner"]), monday)
+    week = out[(out["Date"] >= monday) & (out["Date"] < monday + pd.Timedelta(days=7))]
+    assert rev["sold"] == week["Sold"].sum() and rev["days"] == len(week)
+    import ui
+    assert ui.review_svg(rev).startswith("<svg")
+
+
+def test_new_pages_work():
+    record_recorded_days(8)
+    at = app_test()
+    at.run()
+    at.number_input(key=f"guess_{store.current_day().date()}").set_value(7000).run()
+    at.button(key="save_guess").click().run()
+    assert not at.exception and store.guesses()["Guess"].tolist() == [7000]
+    at.switch_page("views/replay.py").run()
+    at.slider(key="replay_i").set_value(40).run()
+    assert not at.exception
+    at.switch_page("views/records.py").run()
+    at.button(key="open_review").click().run()
+    assert not at.exception
+    at.switch_page("views/what_if.py").run()
+    for name in ("break", "price", "quiet", "busy"):
+        at.button(key=f"preset_{name}").click().run()
+        assert not at.exception
