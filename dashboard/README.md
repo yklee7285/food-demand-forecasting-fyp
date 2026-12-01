@@ -4,11 +4,11 @@ A Streamlit dashboard for canteen staff. Each day it shows how many meals to pre
 
 | Page | For | What it does |
 |---|---|---|
-| Today | Staff | Plan for the day with reasons, special-day adjustment, this week's progress, Beat the forecast (guess the day's sales), week ahead, printable prep sheet, Kitchen mode, end-of-day record, closed days |
-| Impact | Manager | Meals and money saved compared with cooking the same amount every day, leftover calendar, badges, week in review, warnings, weekly or monthly totals, notes and corrections, CSV download |
+| Today | Staff | Key numbers at a glance, plan for the day with reasons, special-day adjustment, this week's progress, Beat the forecast (guess the day's sales), week ahead (point at a day for its range and reasons), printable prep sheet, Kitchen mode, end-of-day record, closed days |
+| Impact | Manager | Meals and money saved compared with cooking the same amount every day, leftover calendar, badges, week in review, warnings, totals for a week, month or chosen dates, notes and corrections, CSV download, adding past days from a CSV file |
 | What-if | Manager | How the forecast changes with a different academic period, price or recent sales, with ready-made scenarios |
 | Replay | Presentations | The past days played back as if the canteen had followed the plan |
-| Performance | Examiner | Accuracy, training time, explanations, about and limitations |
+| Performance | Examiner | Accuracy with a switch to compare every model, training time, explanations, about and limitations |
 | Kitchen display | Kitchen screen | Today's amount in large type; open it from Today or at `/kitchen` |
 
 The forecasts come from the stacking ensemble (Random Forest, XGBoost and SVR) trained in `notebooks/synthetic_canteen/canteen_methodology_improved.ipynb`. The dashboard loads the saved model from `artifacts/` and never retrains it. Recorded days are kept in `data/daily_log.csv`, closed days (for example public holidays) in `data/closed_days.csv` and staff guesses in `data/guesses.csv`.

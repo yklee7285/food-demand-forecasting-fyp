@@ -12,6 +12,12 @@ def load(level):
     return play.replay(level)
 
 
+@st.cache_data(show_spinner=False)
+def past_reasons():
+    return play.past_reasons()
+
+
+reasons = past_reasons()
 level = st.session_state.get("level", 80)
 out, events = load(level / 100)
 last = len(out) - 1
@@ -35,11 +41,12 @@ def restart():
     ss.replay_i, ss.playing = 0, False
 
 
-c1, c2, c3 = st.columns([1, 1, 3], vertical_alignment="center")
-c1.button("Pause" if ss.playing else "Play", key="replay_play", type="primary", on_click=toggle,
-          icon=":material/pause:" if ss.playing else ":material/play_arrow:")
-c2.button("Restart", key="replay_restart", on_click=restart, icon=":material/replay:")
-speed = c3.segmented_control("Speed", list(SPEEDS), default="2 days a second", key="replay_speed", label_visibility="collapsed")
+with st.container(horizontal=True, gap="medium", vertical_alignment="center"):
+    st.button("Pause" if ss.playing else "Play", key="replay_play", type="primary", on_click=toggle,
+              icon=":material/pause:" if ss.playing else ":material/play_arrow:")
+    st.button("Restart", key="replay_restart", on_click=restart, icon=":material/replay:")
+    speed = st.segmented_control("Speed", list(SPEEDS), default="2 days a second", key="replay_speed",
+                                 label_visibility="collapsed")
 interval, step = SPEEDS[speed or "2 days a second"]
 
 
@@ -63,6 +70,7 @@ def stage():
     with left, st.container(key="card_replay_chart"):
         st.markdown("#### Meals sold and forecast, drawing day by day")
         frame = now.drop(columns="Forecast").rename(columns={"Sold": "Meals sold", "Expected": "Forecast"})[["Date", "Meals sold", "Forecast", "Low", "High"]]
+        frame["Reasons"] = frame["Date"].map(reasons)
         ui.chart(ui.sold_vs_forecast(frame, domain=(out["Date"].iloc[0], out["Date"].iloc[-1])), 360)
     with right:
         saved = r["Saved"]
@@ -71,12 +79,13 @@ def stage():
                  animate=False, columns="1fr")
         ui.stat("Days with enough food", f"{int(r['Enough so far'])} / {i + 1}")
         ui.stat("Streak", f"{int(r['Streak'])} days", "in a row with enough food")
-    st.markdown("#### What happened")
-    seen = [e for e in events if e[0] <= i][-6:][::-1]
-    if seen:
-        ui.events(seen)
-    else:
-        st.caption("Unusual days, new terms and close forecasts appear here as the replay runs.")
+    with st.container(key="card_events"):
+        st.markdown("#### What happened")
+        seen = [e for e in events if e[0] <= i][-6:][::-1]
+        if seen:
+            ui.events(seen)
+        else:
+            st.caption("Unusual days, new terms and close forecasts appear here as the replay runs.")
 
 
 stage()

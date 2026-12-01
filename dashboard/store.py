@@ -170,3 +170,67 @@ def reset():
     for path in (LOG, CLOSED, GUESSES):
         if path.exists():
             path.unlink()
+
+
+# ---------- Adding days from a file ----------
+
+UPLOAD_NAMES = {"date": "Date", "sold": "Sold", "meals sold": "Sold", "prepared": "Prepared", "meals prepared": "Prepared",
+                "note": "Note", "period": "Period", "academic period": "Period"}
+UPLOAD_MAX = 400
+
+
+def read_upload(file):
+    # Read and check a file of past days (Date, Sold, optional Prepared, Note and Period) before anything is saved;
+    # the days must follow on from the current day without gaps, skipping Sundays and closed days
+    try:
+        raw = pd.read_csv(file, dtype=str, keep_default_na=False)
+    except Exception:
+        raise ValueError("The file could not be read. Save it as a CSV file (comma separated) and try again.")
+    raw = raw.rename(columns=lambda c: UPLOAD_NAMES.get(str(c).strip().lower(), str(c).strip()))
+    missing = [c for c in ("Date", "Sold") if c not in raw]
+    if missing:
+        raise ValueError(f"The file needs a {' and a '.join(missing)} column. The first row should hold the column names.")
+    if raw.empty:
+        raise ValueError("The file has no days in it.")
+    if len(raw) > UPLOAD_MAX:
+        raise ValueError(f"The file has {len(raw)} days; add at most {UPLOAD_MAX} at a time.")
+    for c in ("Prepared", "Note", "Period"):
+        if c not in raw:
+            raw[c] = ""
+    problems, rows = [], []
+    # Dates as 2026-08-07 (year first) or 07/08/2026 (day first)
+    text = raw["Date"].str.strip()
+    iso = text.str.match(r"^\d{4}-\d{1,2}-\d{1,2}")
+    dates = pd.Series([pd.to_datetime(t, errors="coerce", format="ISO8601" if i else "%d/%m/%Y") for t, i in zip(text, iso)])
+    expected = current_day()
+    closed = set(closed_days()["Date"])
+    for i, (r, day) in enumerate(zip(raw.itertuples(), dates), start=2):
+        if pd.isna(day):
+            problems.append(f"Row {i}: '{r.Date}' is not a date.")
+            break
+        day = day.normalize()
+        if day != expected:
+            problems.append(f"Row {i}: expected {expected:%a %d %b %Y} next, found {day:%a %d %b %Y}. "
+                            "Days must follow on from the last recorded day, one row per open day, in order.")
+            break
+        sold = pd.to_numeric(r.Sold.replace(",", ""), errors="coerce")
+        prepared = pd.to_numeric(r.Prepared.replace(",", ""), errors="coerce") if r.Prepared.strip() else None
+        period = r.Period.strip() or model.period_of(day)
+        if period not in model.PERIODS:
+            problems.append(f"Row {i}: {day:%d %b %Y} is after the saved calendar, so the Period column must say one of: "
+                            f"{', '.join(model.PERIODS)}.")
+            break
+        problems += [f"Row {i}: {p}" for p in check(None if pd.isna(sold) else sold, prepared if prepared is None or not pd.isna(prepared) else -1)]
+        rows.append({"Date": day, "Sold": None if pd.isna(sold) else int(sold),
+                     "Prepared": None if prepared is None or pd.isna(prepared) else int(prepared),
+                     "Note": r.Note.strip(), "Period": period})
+        expected = model.next_operating_day(day, closed)
+    if problems:
+        raise ValueError(" ".join(problems[:5]) + (f" (and {len(problems) - 5} more)" if len(problems) > 5 else ""))
+    return pd.DataFrame(rows)
+
+
+def upload_template():
+    # Example file with the expected columns, starting at the current day
+    day = current_day()
+    return f"Date,Sold,Prepared,Note\n{day:%Y-%m-%d},6500,7000,\n"

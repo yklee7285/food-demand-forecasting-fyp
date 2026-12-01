@@ -109,24 +109,18 @@ def _weeks(out):
     return out.groupby(out["Date"] - pd.to_timedelta(out["Date"].dt.dayofweek, unit="D"))
 
 
-def badges(out, results):
-    # The eight badges: name, what earns it, short mark, earned or not, progress
+def badges(out):
+    # The four badges: name, what earns it, short mark, earned or not, progress
     fixed = fixed_amount()
     weeks = list(_weeks(out)) if not out.empty else []
     week_saved = max([((fixed - w["Sold"]).clip(lower=0).sum() - w["Leftover"].sum()) for _, w in weeks], default=0)
     zero_short = any(len(w) >= 5 and (w["Short"] == 0).all() for _, w in weeks)
     low = int(low_waste(out).sum()) if not out.empty else 0
-    sharp = int(((out["Sold"] - out["Expected"]).abs() <= SHARP).sum()) if not out.empty else 0
     explained = int((out["Unusual"] & out["Explained"]).sum()) if not out.empty else 0
-    wins = int((results["Winner"] == "Team").sum()) if not results.empty else 0
-    rows = [("First week", "Record 6 days", "6", len(out) >= 6, f"{min(len(out), 6)}/6"),
-            ("Low-waste five", "5 days with at most 5 % left over and enough food", "5×", low >= 5, f"{min(low, 5)}/5"),
-            ("Sharpshooter", f"Sell within {SHARP} meals of the forecast", "±50", sharp >= 1, f"{min(sharp, 1)}/1"),
+    rows = [("Low-waste five", "5 days with at most 5 % left over and enough food", "5×", low >= 5, f"{min(low, 5)}/5"),
             ("Zero-shortage week", "A full week with enough food every day", "0", zero_short, "done" if zero_short else "not yet"),
-            ("Thirty days", "Record 30 days", "30", len(out) >= 30, f"{min(len(out), 30)}/30"),
             ("Big saver", "1,000 fewer meals thrown away in one week", "1k", week_saved >= 1000,
              f"best week {insights.n(max(week_saved, 0))}"),
-            ("Beat the forecast", "Guess closer than the forecast 5 times", "VS", wins >= 5, f"{min(wins, 5)}/5"),
             ("Detective", "Explain 5 unusual days with a note", "i", explained >= 5, f"{min(explained, 5)}/5")]
     return [dict(zip(["name", "rule", "mark", "earned", "progress"], r)) for r in rows]
 
@@ -196,3 +190,38 @@ def reason_chips(contrib, cond):
             name = label.get(k) or f"{insights.NAMES[k]} {'higher' if v > 0 else 'lower'}"
             chips.append((f"{name} {insights.signed(v)}", "up" if v > 0 else "down"))
     return chips
+
+
+def reason_text(contrib, cond):
+    # The main reasons as one line, for hover text
+    return " · ".join(t for t, _ in reason_chips(contrib, cond)) or "close to a typical day"
+
+
+def past_reasons():
+    # Main reasons behind each past forecast, from the saved explanations of the past days
+    shap = model.csv("shap_test_stacking1")
+    hist = model.history()
+    out = {}
+    for day, row in shap.iterrows():
+        if day in hist.index:
+            out[day] = reason_text(row.drop("base_value"), hist.loc[day].to_dict())
+    return pd.Series(out, dtype=object)
+
+
+def recent(out, days=14, short_days=7):
+    # Headline numbers for the last ordinary days: average size of the miss and days that ran short
+    ordinary = out[out["Counted"]] if not out.empty else out
+    miss = ordinary.tail(days)
+    short = ordinary.tail(short_days)
+    return {"miss": float((miss["Sold"] - miss["Expected"]).abs().mean()) if len(miss) else None, "miss_days": len(miss),
+            "short": int((short["Short"] > 0).sum()), "short_days": len(short)}
+
+
+def week_conditions(frame, sales, period=None):
+    # Conditions behind each day of the week ahead, built the same way as the week-ahead forecasts
+    sales = sales.copy()
+    conds = {}
+    for r in frame.itertuples():
+        conds[r.Date] = model.conditions(r.Date, sales, period=period if model.period_of(r.Date) is None else None)
+        sales.loc[r.Date] = r.Forecast
+    return conds

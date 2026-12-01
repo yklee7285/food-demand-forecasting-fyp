@@ -46,9 +46,29 @@ with acc:
     p = wilcoxon(err["Stacking 1"], err[best]).pvalue
     st.write(f"Stacking 1 vs the best single model ({best}): MAE {err['Stacking 1'].mean():,.1f} vs {err[best].mean():,.1f}; "
              f"Wilcoxon signed-rank p = {p:.2f}, so the difference is {'' if p < 0.05 else 'not '}significant at the 5 % level.")
-    chart = tp[["Actual", "Stacking 1", "Seasonal naive"]].rename(columns={
-        "Actual": "Meals sold", "Stacking 1": "Forecast", "Seasonal naive": "Baseline (same weekday last week)"}).rename_axis("Date").reset_index()
-    ui.chart(ui.sold_vs_forecast(chart, extra="Baseline (same weekday last week)"), 400)
+    with st.container(key="models_box"):
+        st.markdown("#### Compare the models on the test days")
+        names = {c: next(i for i in res.index if i.startswith(c)) for c in tp.columns if c != "Actual"}
+        pick = st.segmented_control("Model", list(names), default="Stacking 1", key="perf_model") or "Stacking 1"
+        r = res.loc[names[pick]]
+        d1, d2, d3, d4 = st.columns(4)
+        with d1:
+            ui.html(ui.dial(r["MAE"], 1000, "MAE (meals)", ui.n(r["MAE"]), lower_better=True))
+        with d2:
+            ui.html(ui.dial(r["R2"], 1, "R²", f"{r['R2']:.3f}"))
+        with d3:
+            ui.html(ui.dial(r["SMAPE (%)"], 20, "SMAPE", f"{r['SMAPE (%)']:.2f} %", lower_better=True))
+        with d4:
+            ui.stat("Training time", f"{r['Training time (s)']:,.2f} s",
+                    "stack only" if pick.startswith("Stacking") else "single model")
+        line = "Baseline (same weekday last week)"
+        cols = {"Actual": "Meals sold", pick: f"Forecast: {pick}"}
+        if pick != "Seasonal naive":
+            cols["Seasonal naive"] = line
+        chart = tp[list(cols)].rename(columns=cols).rename_axis("Date").reset_index().rename(columns={f"Forecast: {pick}": "Forecast"})
+        ui.chart(ui.sold_vs_forecast(chart, extra=line if pick != "Seasonal naive" else None), 400)
+        st.caption(f"Orange dashed line: {names[pick]}. Dial scales: MAE 0 to 1,000 meals, R² 0 to 1, SMAPE 0 to 20 %; "
+                   "a fuller dial is better. The dashboard itself always uses Stacking 1.")
     st.markdown("**Preparation plan on the test days** (safety margin from the out-of-fold errors on the training days)")
     level = st.session_state.get("level", 80) / 100
     bt = insights.backtest(level)

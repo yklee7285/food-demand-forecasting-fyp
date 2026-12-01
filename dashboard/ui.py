@@ -12,23 +12,38 @@ import streamlit.components.v1 as components
 
 import model
 
-# Colours: purple main colour, amber for "lower" and warnings, soft grey-purple for secondary lines, ink for outlines
+# Colours: purple main colour, mango for targets and things to press, coral only for alerts (running short, waste),
+# amber for "lowers the number" in charts, soft grey-purple for secondary lines, ink for outlines
 PURPLE, AMBER, GREY, MUTED, INK = "#6d28d9", "#d97706", "#a59bc4", "#4b4266", "#1e1033"
 MANGO, LILAC, LAVENDER, MIST = "#ffb020", "#c4b5fd", "#ddd6fe", "#ede9fe"
-DARK, DARK2, PINK = "#1a0b3d", "#2e1a5c", "#ff8fab"
+DARK, DARK2, PINK, CORAL = "#1a0b3d", "#2e1a5c", "#ff8fab", "#e5484d"
 BLUE, ORANGE = PURPLE, AMBER   # names used by the chart helpers
 
 CSS = """<style>
 @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&display=swap');
 :root{--ink:#1e1033;--pp:#6d28d9;--pp2:#4c1d95;--lilac:#c4b5fd;--lav:#ddd6fe;--mist:#ede9fe;--mango:#ffb020;--butter:#fff1c9;
---peach:#ffe2cf;--muted:#4b4266;--dark:#1a0b3d}
+--peach:#ffe2cf;--coral:#e5484d;--rose:#ffeceb;--muted:#4b4266;--dark:#1a0b3d}
 .stApp{background-color:#f6f3ff;background-image:radial-gradient(#ddd6fe 1.2px,transparent 1.2px);background-size:22px 22px}
 .block-container{max-width:1180px;padding-top:3.2rem}
 h1,h2,h3,.big,.display{font-family:'Bricolage Grotesque','Segoe UI',sans-serif!important;letter-spacing:-.01em}
 .eyebrow{font-size:.78rem;font-weight:700;color:var(--pp);letter-spacing:.08em;text-transform:uppercase;margin-bottom:-.5rem}
 /* Sticker cards: keyed containers named card_*, hero_*, butter_*, dark_* */
-div[class*="st-key-card_"],div[class*="st-key-hero_"],div[class*="st-key-butter_"],div[class*="st-key-dark_"],div[class*="st-key-peach_"]{
- border:2px solid var(--ink);border-radius:24px;box-shadow:5px 5px 0 var(--ink);padding:18px 20px 16px;background:#fff;margin-bottom:10px}
+div[class*="st-key-card_"],div[class*="st-key-hero_"],div[class*="st-key-butter_"],div[class*="st-key-dark_"],div[class*="st-key-peach_"],
+[data-testid="stTabPanel"]{border:2px solid var(--ink);border-radius:24px;box-shadow:5px 5px 0 var(--ink);padding:18px 20px 16px;
+ background:#fff;margin-bottom:6px;box-sizing:border-box}
+[data-testid="stTabPanel"]{margin-top:12px}
+/* Layout: blocks in one row share the tallest height; the last block of each column stretches to fill it.
+   Rows of buttons and inputs keep their own alignment. */
+[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > :is([data-testid="stLayoutWrapper"]:has(> div[class*="st-key-card_"],> div[class*="st-key-hero_"],> div[class*="st-key-butter_"]),[data-testid="stElementContainer"]:has(.stat,.tile))){align-items:stretch}
+[data-testid="stColumn"] > [data-testid="stVerticalBlock"]{height:100%}
+[data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"]:last-child{flex:1 1 auto;display:flex;flex-direction:column}
+[data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"]:last-child > div[class*="st-key-"]{flex:1 1 auto}
+[data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:last-child:has(.stat,.tiles){flex:1 1 auto}
+[data-testid="stElementContainer"]:has(.stat,.tiles) :is([data-testid="stMarkdown"],[data-testid="stMarkdown"] > div,[data-testid="stMarkdownContainer"],[data-testid="stHtml"]){height:100%}
+[data-testid="stElementContainer"]:has(.stat) [data-testid="stMarkdownContainer"]{margin-bottom:0}
+/* Clear space between stacked blocks (the offset shadow takes 5 px of the gap) */
+.stMainBlockContainer > [data-testid="stVerticalBlock"]{gap:1.25rem}
+.greet{margin-bottom:6px}
 div[class*="st-key-hero_"]{background:var(--pp)}
 div[class*="st-key-butter_"]{background:var(--butter)}
 div[class*="st-key-peach_"]{background:var(--peach)}
@@ -37,11 +52,11 @@ div[class*="st-key-hero_"] :is(p,h1,h2,h3,li,span,label,summary),div[class*="st-
 div[class*="st-key-hero_"] [data-testid="stExpander"] details{background:#fff;border-radius:16px}
 div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,li){color:var(--ink)}
 .hero{background:var(--pp);color:#fff;border:2px solid var(--ink);border-radius:22px;box-shadow:4px 4px 0 var(--ink);padding:18px 20px;
- min-height:128px;box-sizing:border-box;margin-bottom:16px}
+ min-height:128px;box-sizing:border-box;margin-bottom:6px}
 .hero .label{font-size:.95rem}.hero .value{font-family:'Bricolage Grotesque',sans-serif;font-size:3rem;font-weight:800;line-height:1.05}
 .hero .sub{font-size:.85rem}
 .stat{background:#fff;border:2px solid var(--ink);border-radius:20px;box-shadow:4px 4px 0 var(--ink);padding:14px 18px;min-height:124px;
- box-sizing:border-box;margin-bottom:16px}
+ height:calc(100% - 6px);box-sizing:border-box;margin-bottom:6px}
 .stat .label{font-size:.85rem;color:var(--muted);font-weight:600}
 .stat .value{font-family:'Bricolage Grotesque',sans-serif;font-size:2rem;font-weight:800;line-height:1.15;color:var(--ink)}
 .stat .sub{font-size:.8rem;color:var(--muted)}
@@ -50,7 +65,7 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 .notice .icon{flex:none;width:26px;height:26px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:800;
  border:2px solid var(--ink)}
 .notice.ok{background:#fff}.notice.ok .icon{background:var(--mist);color:var(--pp)}
-.notice.warning{background:#fff4e5}.notice.warning .icon{background:var(--mango);color:var(--ink)}
+.notice.warning{background:var(--rose)}.notice.warning .icon{background:var(--coral);color:#fff}
 .notice.explained{background:#f3f0fa}.notice.explained .icon{background:var(--lav);color:var(--ink)}
 /* Chips */
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
@@ -64,15 +79,19 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 .bubble{position:relative;background:#fff;border:2px solid var(--ink);border-radius:16px;padding:8px 14px;margin-top:8px;font-size:.98rem;
  display:inline-block;color:var(--ink)}
 /* Prepare card */
-.prep{display:flex;gap:18px;align-items:center}
-.prep .num{font-family:'Bricolage Grotesque',sans-serif;font-size:4.2rem;font-weight:800;line-height:.95;color:#fff}
+.prep{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.prep .num{font-family:'Bricolage Grotesque',sans-serif;font-size:clamp(3rem,4.6vw,4.2rem);font-weight:800;line-height:.95;color:#fff}
 .prep .lab{font-size:.85rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--lav)}
 .prep .sub{color:#fff;font-size:.95rem}
 .pill{display:inline-block;background:var(--mango);color:var(--ink);border:2px solid var(--ink);border-radius:999px;padding:2px 12px;
  font-weight:700;margin-top:8px}
 /* Week ahead bars */
-.week{display:flex;gap:10px;align-items:flex-end;height:190px;padding-top:6px}
-.week .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.week{display:flex;gap:10px;align-items:flex-end;height:190px;padding-top:6px;margin-bottom:10px}
+.week .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative;outline:none}
+.week .tip{display:none;position:absolute;bottom:calc(100% - 4px);left:50%;transform:translateX(-50%);width:220px;z-index:20;background:var(--ink);
+ color:#fff;border-radius:12px;padding:8px 10px;font-size:.8rem;line-height:1.4;box-shadow:3px 3px 0 var(--pp)}
+.week .col:hover .tip,.week .col:focus .tip{display:block}.week .col:hover .bar,.week .col:focus .bar{filter:brightness(1.08);outline:3px solid var(--mango)}
+.week .col:first-child .tip{left:0;transform:none}.week .col:last-child .tip{left:auto;right:0;transform:none}
 .week .bar{width:100%;border:2px solid var(--ink);border-radius:12px 12px 6px 6px;background:var(--lav)}
 .week .today .bar{background:var(--pp)}
 .week .v{font-weight:700;font-size:.9rem;color:var(--ink)}.week .d{font-size:.8rem;color:var(--muted);margin-top:4px;text-align:center}
@@ -81,7 +100,7 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 .legend{display:flex;flex-direction:column;gap:6px;font-size:.92rem;color:var(--ink)}
 .legend b{font-family:'Bricolage Grotesque',sans-serif;font-size:1.15rem}
 .dot{display:inline-block;width:12px;height:12px;border-radius:99px;border:2px solid var(--ink);margin-right:6px;vertical-align:-1px}
-.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px}
+.badges{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px}
 .badge{text-align:center;font-size:.8rem;color:var(--muted)}
 .badge .m{width:62px;height:62px;margin:0 auto 6px;border-radius:999px;display:flex;align-items:center;justify-content:center;
  font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:1.05rem;border:2px dashed #a59bc4;color:#a59bc4;background:#fff}
@@ -90,13 +109,16 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 .flow{display:flex;height:44px;border:2px solid var(--ink);border-radius:14px;overflow:hidden;margin:10px 0 6px}
 .flow div{display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem;white-space:nowrap;overflow:hidden}
 /* Impact tiles */
-.tiles{display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px;margin-bottom:12px}
+.tiles{display:grid;grid-template-columns:2fr 1fr 1fr;gap:16px;margin-bottom:6px;height:calc(100% - 6px);box-sizing:border-box}
 .tile{border:2px solid var(--ink);border-radius:22px;box-shadow:5px 5px 0 var(--ink);padding:16px 18px;background:#fff;color:var(--ink)}
 .tile.big{background:var(--pp);color:#fff;grid-row:span 2}
 .tile .v{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:2.2rem;line-height:1.05}
 .tile.big .v{font-size:4rem}.tile .l{font-weight:600}.tile .s{font-size:.85rem;opacity:.85;margin-top:4px}
 .tile.gold{background:var(--butter)}
-@media (max-width:760px){.tiles{grid-template-columns:1fr}.tile.big{grid-row:auto}}
+/* Impact tiles rearrange by the space they have, not the window size */
+.tilewrap{container-type:inline-size;height:100%}
+@container (max-width:820px){.tiles{grid-template-columns:1fr 1fr}.tile.big{grid-column:span 2;grid-row:auto}}
+@container (max-width:420px){.tiles{grid-template-columns:1fr}.tile.big{grid-column:auto}}
 /* Kitchen display */
 .kitchen .num{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:8rem;line-height:.9;color:#fff}
 .kitchen .lab{font-size:1.3rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--lav)}
@@ -106,10 +128,15 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 /* Events */
 .events{display:flex;flex-direction:column;gap:6px}
 .ev{border:2px solid var(--ink);border-radius:12px;padding:6px 10px;font-size:.88rem;background:#fff}
-.ev.ev-warning{background:#fff4e5}.ev.ev-badge{background:var(--mist)}.ev.ev-period{background:var(--butter)}
+.ev.ev-warning{background:var(--rose)}.ev.ev-badge{background:var(--mist)}.ev.ev-period{background:var(--butter)}
 /* Buttons */
-.stButton button,.stDownloadButton button,.stFormSubmitButton button,[data-testid="stPageLink"] a{min-height:44px;border:2px solid var(--ink)!important;
+.stButton button,.stDownloadButton button,.stFormSubmitButton button,[data-testid="stPageLink"] a,[data-testid="stPopover"] > div > button,
+[data-testid="stPopoverButton"]{min-height:44px;border:2px solid var(--ink)!important;
  box-shadow:3px 3px 0 var(--ink);font-weight:600;transition:transform .08s,box-shadow .08s}
+[data-testid="stPageLink"] a,[data-testid="stPopover"] > div > button,[data-testid="stPopoverButton"]{display:flex;align-items:center;background:#fff}
+/* Collapsible sections in the same outlined style as the cards */
+[data-testid="stExpander"] details{border:2px solid var(--ink)!important;border-radius:18px;box-shadow:4px 4px 0 var(--ink);background:#fff}
+[data-testid="stExpander"]{margin-bottom:6px}
 .stButton button:hover,.stDownloadButton button:hover,.stFormSubmitButton button:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
 .stButton button:active,.stFormSubmitButton button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
 [data-testid="stPageLink"] a{background:#fff;border-radius:999px;padding:0 16px}
@@ -206,10 +233,11 @@ def mascot_img(mood, size=96):
     return f'<img class="mascot" alt="Nasi the rice bowl" width="{size}" src="data:image/svg+xml;base64,{base64.b64encode(svg.encode()).decode()}">'
 
 
-def greeting(day, period, mood, message, tags):
+def greeting(day, period, mood, message, tags, with_mascot=True):
     hour = datetime.now().hour
     hour_word = "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"
-    html(f'<div class="greet popin">{mascot(mood, 104)}<div><div class="hi">{hour_word} · {escape(period or "")}</div>'
+    face = mascot(mood, 104) if with_mascot else ""
+    html(f'<div class="greet popin">{face}<div><div class="hi">{hour_word} · {escape(period or "")}</div>'
          f'<div class="date">{day:%A %d %B}</div><div class="bubble">{escape(message)}</div></div></div>')
     if tags:
         chips(tags)
@@ -271,14 +299,20 @@ def rings(r):
     html(f'<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">{"".join(svg)}{legend}</div>')
 
 
-def outlook(frame, today):
-    # Bars for the week ahead, today highlighted
+def outlook(frame, today, reasons=None):
+    # Bars for the days ahead, today highlighted; pointing at (or tabbing to) a bar shows its likely range and reasons
+    import insights
     top = frame["Forecast"].max() or 1
     cols = []
     for r in frame.itertuples():
         cls = "col today" if r.Date == today else "col"
         tag = "today" if r.Date == today else r.Period
-        cols.append(f'<div class="{cls}"><div class="v">{n(round(r.Forecast, -1))}</div>'
+        lo, hi = insights.likely_range(r.Forecast)
+        why = (reasons or {}).get(r.Date)
+        tip = (f'<div class="tip" role="tooltip"><b>{r.Date:%A %d %b}</b><br>Expected {n(round(r.Forecast, -1))}<br>'
+               f'Likely {n(round(lo, -1))} – {n(round(hi, -1))} (8 in 10 days)<br>'
+               + (f"Why: {escape(why)}" if why else "Reasons are on their way...") + "</div>")
+        cols.append(f'<div class="{cls}" tabindex="0">{tip}<div class="v">{n(round(r.Forecast, -1))}</div>'
                     f'<div class="bar" style="height:{max(r.Forecast / top, 0.05) * 130:.0f}px"></div>'
                     f'<div class="d"><b>{r.Date:%a %d}</b><br>{escape(tag)}</div></div>')
     html(f'<div class="week">{"".join(cols)}</div>')
@@ -298,7 +332,7 @@ def tiles(items, animate=True, columns=None):
                      f'<div class="l">{escape(t["label"])}</div><div class="s">{escape(t.get("sub", ""))}</div>'
                      f'{mascot_img(t["art"], 110) if t.get("art") else ""}</div>')
     grid = f' style="grid-template-columns:{columns}"' if columns else ""
-    st.html(f'<div class="tiles"{grid}>{"".join(cells)}</div>')
+    st.html(f'<div class="tilewrap"><div class="tiles"{grid}>{"".join(cells)}</div></div>')
     if animate:
         # A hidden helper frame counts the numbers up on the page, unless the viewer prefers less motion
         components.html("""<script>
@@ -336,7 +370,7 @@ def heatmap(out, closed=()):
         w, dow = (r.Date - first).days // 7, r.Date.dayofweek
         x, y = left + w * (s + g), top + dow * (s + g)
         if r.Short > 0:
-            fill, what = MANGO, f"ran short by {n(r.Short)}"
+            fill, what = CORAL, f"ran short by {n(r.Short)}"
         else:
             fill = next(c for limit, _, c in LEFTOVER_BINS if r.Leftover < limit)
             what = f"{n(r.Leftover)} left over"
@@ -349,7 +383,7 @@ def heatmap(out, closed=()):
                        f'stroke-dasharray="3 2"><title>{c:%a %d %b}: closed</title></rect>')
     svg.append("</svg>")
     key = "".join(f'<span style="margin-right:12px"><span class="dot" style="background:{c}"></span>{lab}</span>' for _, lab, c in LEFTOVER_BINS)
-    key += f'<span><span class="dot" style="background:{MANGO}"></span>ran short</span>'
+    key += f'<span><span class="dot" style="background:{CORAL}"></span>ran short</span>'
     html(f'<div style="overflow-x:auto">{"".join(svg)}</div><div style="font-size:.82rem;color:#4b4266;margin-top:6px">Leftovers: {key}</div>')
 
 
@@ -359,7 +393,7 @@ def flow(imp):
     total = max(eaten + left, 1)
     html(f'<div class="display" style="font-size:2.2rem;font-weight:800">{n(imp["prepared"])}</div><div>meals prepared</div>'
          f'<div class="flow"><div style="width:{100 * eaten / total:.1f}%;background:{PURPLE};color:#fff">{n(eaten)} eaten</div>'
-         f'<div style="width:{max(100 * left / total, 4):.1f}%;background:{MANGO}"></div></div>'
+         f'<div style="width:{max(100 * left / total, 4):.1f}%;background:{CORAL}"></div></div>'
          f'<div style="font-size:.9rem">{n(left)} left over ({100 * left / total:.1f} % of what was prepared). '
          f'Plus {n(imp["short"])} meals short on the days food ran out.</div>')
 
@@ -404,6 +438,19 @@ def review_svg(rev):
             f'<text x="40" y="732" font-size="16" fill="#ffb020" {font}>Next week\'s goal: under {n(goal)} left over</text></svg>')
 
 
+def dial(value, top, label, text, lower_better=False):
+    # Half-circle dial; the filled part grows as the figure gets better
+    frac = min(max(value / top, 0), 1)
+    frac = 1 - frac if lower_better else frac
+    return (f'<div class="stat" style="text-align:center"><div class="label">{escape(label)}</div>'
+            f'<svg width="150" height="84" viewBox="0 0 150 84" role="img" aria-label="{escape(label)} {escape(text)}">'
+            f'<path d="{_arc(75, 78, 60, -90, 90)}" stroke="#ede9fe" stroke-width="14" fill="none" stroke-linecap="round"/>'
+            + (f'<path d="{_arc(75, 78, 60, -90, -90 + 180 * frac)}" stroke="#6d28d9" stroke-width="14" fill="none" stroke-linecap="round"/>'
+               if frac > 0.005 else "")
+            + f'<text x="75" y="74" text-anchor="middle" font-size="20" font-weight="800" fill="#1e1033" '
+            f'font-family="Bricolage Grotesque,Segoe UI,sans-serif">{escape(text)}</text></svg></div>')
+
+
 def confetti(count=60):
     # Short burst of falling paper pieces (hidden when the viewer prefers less motion)
     rng = np.random.default_rng(len(st.session_state))
@@ -425,8 +472,9 @@ def bar_height(bars):
 
 
 def chart(spec, height):
-    # Draw a chart at a fixed height in pixels (plot plus title, axis and legend), so it never gets squeezed
-    st.altair_chart(spec, width="stretch", height=height)
+    # Draw a chart at a fixed height in pixels (plot plus title, axis and legend), so it never gets squeezed;
+    # no background of its own, so it sits cleanly on its card
+    st.altair_chart(spec.configure(background="transparent"), width="stretch", height=height)
 
 
 def contribution_chart(contrib, cond, names, title):
@@ -492,13 +540,14 @@ def sold_vs_forecast(frame, extra=None, domain=None):
             tooltip=[when, alt.Tooltip("Low:Q", title="Expected range from", format=",.0f"),
                      alt.Tooltip("High:Q", title="Expected range to", format=",.0f")]))
     series = ["Meals sold", "Forecast"] + ([extra] if extra else [])
-    long = frame.melt([c for c in ("Date", "Day") if c in frame], value_vars=series, var_name="Series", value_name="Meals")
+    long = frame.melt([c for c in ("Date", "Day", "Reasons") if c in frame], value_vars=series, var_name="Series", value_name="Meals")
+    why = [alt.Tooltip("Reasons:N", title="Main reasons for the forecast")] if "Reasons" in frame else []
     layers.append(alt.Chart(long).mark_line(point=len(frame) < 40, strokeWidth=2.5).encode(
         x=x, y=alt.Y("Meals:Q", title="Meals"),
         color=alt.Color("Series:N", scale=alt.Scale(domain=series, range=[BLUE, ORANGE, GREY][:len(series)]),
                         legend=alt.Legend(orient="bottom", title=None, labelLimit=300)),
         strokeDash=alt.StrokeDash("Series:N", scale=alt.Scale(domain=series, range=[[1, 0], [6, 3], [2, 2]][:len(series)]),
                                   legend=None),
-        tooltip=[when, alt.Tooltip("Series:N", title="Line"), alt.Tooltip("Meals:Q", format=",.0f")]))
+        tooltip=[when, alt.Tooltip("Series:N", title="Line"), alt.Tooltip("Meals:Q", format=",.0f")] + why))
     return alt.layer(*layers).properties(height=300)
 

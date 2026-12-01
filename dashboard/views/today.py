@@ -23,15 +23,18 @@ with st.container(key="card_greet"):
     if not log.empty:
         run = play.streak(log)
         tags.append((f"{run}-day streak with enough food" if run else "A new streak starts today", "gold" if run >= 3 else ""))
-        earned = sum(b["earned"] for b in play.badges(log, results))
-        tags.append((f"{earned} of 8 badges", "up"))
-    ui.greeting(day, period or "", mood, message, tags)
-    if period is None:
-        period = st.selectbox("This day is after the saved calendar. Which academic period is it?", model.PERIODS,
-                              key=f"period_{day.date()}")
-    a1, a2, _ = st.columns([1, 1, 2])
-    a1.page_link("views/kitchen.py", label="Kitchen mode", icon=":material/tv:")
-    print_slot = a2.empty()
+        found = play.badges(log)
+        tags.append((f"{sum(b['earned'] for b in found)} of {len(found)} badges", "up"))
+    face, words = st.columns([1, 7], vertical_alignment="center")
+    face.markdown(ui.mascot(mood, 110), unsafe_allow_html=True)
+    with words:
+        ui.greeting(day, period or "", mood, message, tags, with_mascot=False)
+        if period is None:
+            period = st.selectbox("This day is after the saved calendar. Which academic period is it?", model.PERIODS,
+                                  key=f"period_{day.date()}")
+        with st.container(horizontal=True, gap="medium", vertical_alignment="center"):
+            st.page_link("views/kitchen.py", label="Kitchen mode", icon=":material/tv:")
+            print_slot = st.empty()
 
 if not log.empty:
     last = log.iloc[-1]
@@ -46,6 +49,25 @@ adjustment, note = st.session_state.get(adj_key, (0, ""))
 expected = fc * (1 + adjustment / 100)
 lo, hi = insights.likely_range(expected)
 prepare = insights.plan(fc, level / 100, adjustment)
+week = model.week_ahead(day, sales, 7, period=period, closed=closed["Date"])
+outlook = week.iloc[:6]
+
+# ---------- Key numbers ----------
+recent = play.recent(log)
+k1, k2, k3, k4 = st.columns(4)
+with k1:
+    ui.stat("Prepare today (meals)", ui.n(prepare), f"enough food on about {level} % of days")
+with k2:
+    ui.stat("Next 7 open days (meals)", ui.n(insights.rnd(expected + week['Forecast'].iloc[1:].sum(), 100)),
+            f"expected, {week['Date'].iloc[0]:%a %d} to {week['Date'].iloc[-1]:%a %d %b}")
+with k3:
+    if recent["miss"] is None:
+        ui.stat("Forecasts off by lately (meals)", "–", "shown after the first recorded days")
+    else:
+        ui.stat("Forecasts off by lately (meals)", ui.n(recent["miss"]), f"a day on average, last {recent['miss_days']} ordinary days")
+with k4:
+    aim = f"aim: about 1 in {round(100 / (100 - level))} days" if level < 100 else ""
+    ui.stat("Days short lately", f"{recent['short']} of {recent['short_days']}" if recent["short_days"] else "–", aim)
 
 left, right = st.columns([3, 2], gap="medium")
 with left, st.container(key="hero_prepare"):
@@ -115,7 +137,6 @@ with right:
         score = play.beat_score(results)
         ui.chips([(f"Team {score['team']} – Forecast {score['forecast']} this month", "dark")])
 
-outlook = model.week_ahead(day, sales, 6, period=period, closed=closed["Date"])
 sheet = insights.prep_sheet(day, cond["Academic_Period"], prepare, expected, lo, hi, why, level / 100, adjustment, note,
                             outlook.iloc[1:])
 print_slot.download_button("Print prep sheet", sheet, file_name=f"prep_sheet_{day:%Y-%m-%d}.html", mime="text/html",
@@ -123,7 +144,10 @@ print_slot.download_button("Print prep sheet", sheet, file_name=f"prep_sheet_{da
 
 with st.container(key="card_week"):
     st.markdown("#### Week ahead")
-    ui.outlook(outlook, day)
+    week_slot = st.empty()
+    today_why = {day: play.reason_text(contrib, cond)}
+    with week_slot.container():
+        ui.outlook(outlook, day, today_why)
     st.caption("A rough guide: later days use these forecasts in place of sales not yet recorded. Closed days are skipped.")
 
 with st.container(key="card_record"):
@@ -157,12 +181,12 @@ with st.container(key="card_record"):
         st.success(msg)
     if st.session_state.pop("confetti", False):
         ui.confetti()
-    u1, u2 = st.columns(2)
-    if not log.empty and u1.button(f"Undo last entry ({log['Date'].iloc[-1]:%a %d %b})", key="undo"):
+    row = st.container(horizontal=True, gap="medium", vertical_alignment="center")
+    if not log.empty and row.button(f"Undo last entry ({log['Date'].iloc[-1]:%a %d %b})", key="undo"):
         gone = store.undo()
         st.session_state["saved_msg"] = f"Removed the entry for {gone:%a %d %b}."
         st.rerun()
-    with u2.popover("Canteen closed today?"):
+    with row.popover("Canteen closed today?"):
         why_closed = st.text_input("Reason (optional)", placeholder="For example a public holiday", key="closed_reason")
         if st.button(f"Mark {day:%a %d %b} as closed", key="close_today"):
             store.close(day, why_closed)
@@ -197,3 +221,9 @@ with st.expander("What pushed today's number up or down"):
              ui.bar_height(len(contrib)) + 140)
     st.caption("Each bar shows how many meals a factor added or took away on a normal day; any special-day change is "
                "applied on top. Weekend or weekday and the day of the week describe the same thing, so read them together.")
+
+# Reasons for the later days of the week ahead are worked out last, so the rest of the page is ready first
+conds = play.week_conditions(outlook, sales, period=period)
+today_why.update({d: play.reason_text(ui.explain(tuple(c.items()))[1], c) for d, c in conds.items() if d != day})
+with week_slot.container():
+    ui.outlook(outlook, day, today_why)

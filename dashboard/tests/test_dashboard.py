@@ -326,9 +326,9 @@ def test_guesses_and_beat_the_forecast():
 def test_badges_and_week_review():
     record_recorded_days(6)
     out = insights.outcomes(store.load())
-    found = play.badges(out, play.beat(out, store.guesses()))
-    assert len(found) == 8 and found[0]["name"] == "First week" and found[0]["earned"]
-    assert not next(b for b in found if b["name"] == "Thirty days")["earned"]
+    found = play.badges(out)
+    assert [b["name"] for b in found] == ["Low-waste five", "Zero-shortage week", "Big saver", "Detective"]
+    assert found[0]["earned"] == (play.low_waste(out).sum() >= 5)
     monday = out["Date"].iloc[0] - pd.Timedelta(days=out["Date"].iloc[0].dayofweek)
     rev = play.week_review(out, pd.DataFrame(columns=["Date", "Winner"]), monday)
     week = out[(out["Date"] >= monday) & (out["Date"] < monday + pd.Timedelta(days=7))]
@@ -354,3 +354,50 @@ def test_new_pages_work():
     for name in ("break", "price", "quiet", "busy"):
         at.button(key=f"preset_{name}").click().run()
         assert not at.exception
+
+
+def test_upload_checks_then_adds_days():
+    import io
+    day = store.current_day()
+    nxt = model.next_operating_day(day)
+    sold = model.history()[model.meta()["target"]]
+    good = f"Date,Meals sold,Prepared,Note\n{day:%d/%m/%Y},{sold[day]},,\n{nxt:%Y-%m-%d},{sold[nxt]},7000,event\n"
+    with pytest.raises(ValueError, match="expected"):
+        store.read_upload(io.StringIO(f"Date,Sold\n{nxt:%Y-%m-%d},5000\n"))     # a gap is refused
+    with pytest.raises(ValueError, match="whole number"):
+        store.read_upload(io.StringIO(f"Date,Sold\n{day:%Y-%m-%d},12.5\n"))
+    with pytest.raises(ValueError, match="Date"):
+        store.read_upload(io.StringIO("Day,Sold\n1,2\n"))
+    assert store.load().empty                                                  # nothing saved by a bad file
+    days = store.read_upload(io.StringIO(good))
+    assert days["Date"].tolist() == [day, nxt] and days["Prepared"].tolist()[1] == 7000
+    at = app_test()
+    at.switch_page("views/records.py").run()
+    assert not at.exception
+
+
+def test_recent_numbers_and_week_reasons():
+    assert play.recent(insights.outcomes(pd.DataFrame()))["miss"] is None
+    record_recorded_days(10)
+    out = insights.outcomes(store.load())
+    r = play.recent(out)
+    ordinary = out[out["Counted"]].tail(14)
+    assert r["miss"] == pytest.approx((ordinary["Sold"] - ordinary["Expected"]).abs().mean())
+    day, sales = store.current_day(), store.sales()
+    week = model.week_ahead(day, sales, 6)
+    conds = play.week_conditions(week, sales)
+    assert [model.forecast(c) for c in conds.values()] == pytest.approx(week["Forecast"].tolist())
+    reasons = play.past_reasons()
+    assert len(reasons) == len(model.csv("test_predictions")) and reasons.str.len().gt(0).all()
+
+
+def test_model_switch_and_date_range():
+    record_recorded_days(8)
+    at = app_test()
+    at.switch_page("views/performance.py").run()
+    for name in ("RF", "Seasonal naive", "LSTM"):
+        at.segmented_control(key="perf_model").set_value(name).run()
+        assert not at.exception
+    at.switch_page("views/records.py").run()
+    at.segmented_control(key="period").set_value("Choose dates").run()
+    assert not at.exception

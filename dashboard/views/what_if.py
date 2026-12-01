@@ -63,7 +63,7 @@ for col, (name, title, sub) in zip(st.columns(4), cards):
 left, right = st.columns([1, 2], gap="large")
 with left, st.container(key="card_conditions"):
     st.markdown("#### Adjust")
-    period = st.segmented_control("Academic period", model.PERIODS, key=f"{k}_period") or real["Academic_Period"]
+    period = st.selectbox("Academic period", model.PERIODS, key=f"{k}_period")
     price = st.slider("Average meal price (RM)", pmin, pmax, step=0.01, format="RM %.2f", key=f"{k}_price")
     lags = {c: st.slider(f"{insights.NAMES[c]} (meals)", float(hist[c].min()), float(hist[c].max()), step=1.0,
                          format="%d", key=f"{k}_{c}") for c in LAGS}
@@ -86,17 +86,17 @@ with right:
         ui.chart(ui.build_up(sbase, sc_, scen_fc, insights.NAMES), 300)
         st.caption("Start from a typical day, then each condition of your scenario adds or takes away meals. "
                    "Changes smaller than 100 meals are grouped as Others.")
-    with st.container(key="card_changed"):
-        st.markdown("#### What changed")
-        _, rc = ui.explain(tuple(real.items()))
-        _, sc = ui.explain(tuple(scenario.items()))
-        data = pd.concat([pd.DataFrame({"Factor": [insights.NAMES[v] for v in rc.index], "Meals": rc.values, "Case": "Real conditions"}),
-                          pd.DataFrame({"Factor": [insights.NAMES[v] for v in sc.index], "Meals": sc.values, "Case": "Your scenario"})])
-        order = [insights.NAMES[v] for v in rc.abs().sort_values(ascending=False).index]
-        ui.chart(alt.Chart(data).mark_bar().encode(
-            y=alt.Y("Factor:N", sort=order, title=None, axis=alt.Axis(labelLimit=260)), yOffset="Case:N",
-            x=alt.X("Meals:Q", title="Meals, compared with a typical day"),
-            color=alt.Color("Case:N", scale=alt.Scale(range=[ui.GREY, ui.BLUE]), legend=alt.Legend(orient="bottom", title=None)),
-            tooltip=["Case", "Factor", alt.Tooltip("Meals:Q", format="+,.0f")]).properties(height=2 * ui.bar_height(len(rc))), 2 * ui.bar_height(len(rc)) + 80)
+with st.container(key="card_changed"):
+    st.markdown("#### What changed")
+    _, rc = ui.explain(tuple(real.items()))
+    _, sc = ui.explain(tuple(scenario.items()))
+    data = pd.concat([pd.DataFrame({"Factor": [insights.NAMES[v] for v in rc.index], "Meals": rc.values, "Case": "Real conditions"}),
+                      pd.DataFrame({"Factor": [insights.NAMES[v] for v in sc.index], "Meals": sc.values, "Case": "Your scenario"})])
+    order = [insights.NAMES[v] for v in rc.abs().sort_values(ascending=False).index]
+    ui.chart(alt.Chart(data).mark_bar().encode(
+        y=alt.Y("Factor:N", sort=order, title=None, axis=alt.Axis(labelLimit=260)), yOffset="Case:N",
+        x=alt.X("Meals:Q", title="Meals, compared with a typical day"),
+        color=alt.Color("Case:N", scale=alt.Scale(range=[ui.GREY, ui.BLUE]), legend=alt.Legend(orient="bottom", title=None)),
+        tooltip=["Case", "Factor", alt.Tooltip("Meals:Q", format="+,.0f")]).properties(height=2 * ui.bar_height(len(rc))), 2 * ui.bar_height(len(rc)) + 80)
     st.info("The meal price changes the forecast only a little, because the demo data was made without a price effect. "
             "The day of the week, month and weekend follow from the chosen day.")
