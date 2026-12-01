@@ -100,11 +100,11 @@ with left, st.container(key="hero_prepare"):
         else:
             st.caption("The choices are rough guides. After a few days with the same reason, the dashboard will "
                        "suggest a choice based on how those days went.")
-        b1, b2, _ = st.columns([1, 1, 2])
-        if b1.button("Apply", key="apply_adj"):
+        buttons = st.container(horizontal=True, gap="medium")
+        if buttons.button("Apply", key="apply_adj"):
             st.session_state[adj_key] = (insights.LEVELS[choice], reason)
             st.rerun()
-        if b2.button("Remove adjustment", key="clear_adj", disabled=not adjustment):
+        if buttons.button("Remove adjustment", key="clear_adj", disabled=not adjustment):
             st.session_state.pop(adj_key, None)
             st.rerun()
 

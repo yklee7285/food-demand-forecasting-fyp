@@ -29,8 +29,28 @@ h1,h2,h3,.big,.display{font-family:'Bricolage Grotesque','Segoe UI',sans-serif!i
 .eyebrow{font-size:.78rem;font-weight:700;color:var(--pp);letter-spacing:.08em;text-transform:uppercase;margin-bottom:-.5rem}
 /* Sticker cards: keyed containers named card_*, hero_*, butter_*, dark_* */
 div[class*="st-key-card_"],div[class*="st-key-hero_"],div[class*="st-key-butter_"],div[class*="st-key-dark_"],div[class*="st-key-peach_"],
-[data-testid="stTabPanel"]{border:2px solid var(--ink);border-radius:24px;box-shadow:5px 5px 0 var(--ink);padding:18px 20px 16px;
- background:#fff;margin-bottom:6px;box-sizing:border-box}
+[data-testid="stTabPanel"]{border:2px solid var(--ink);border-radius:24px;box-shadow:5px 5px 0 var(--ink);padding:20px;
+ background:#fff;margin-bottom:6px;box-sizing:border-box;justify-content:center}
+/* Even inner spacing: no extra space above a card's headings or below a block of drawn content */
+:is(div[class*="st-key-card_"],div[class*="st-key-hero_"],div[class*="st-key-butter_"],div[class*="st-key-dark_"],div[class*="st-key-peach_"],
+ [data-testid="stTabPanel"]) :is(h1,h2,h3,h4){padding-top:0;text-box:trim-both cap alphabetic}
+/* Text at the very top or bottom of a block is trimmed to its letters, so the visible gap equals the padding on every side */
+:is(div[class*="st-key-card_"],div[class*="st-key-hero_"],div[class*="st-key-butter_"],[data-testid="stTabPanel"],[data-testid="stExpanderDetails"] > div)
+ > [data-testid="stElementContainer"]:last-child :is(p,li):last-child,
+:is(.stat,.tile) > :last-child{text-box:trim-end cap alphabetic}
+:is(.stat,.tile) > :first-child{text-box:trim-start cap alphabetic}
+.ev,.bubble,.notice > div,.kday > div,.greet .hi,.endnote,
+[role="dialog"] h2 p,.badge > :last-child,[data-testid="stAlertContainer"] [data-testid="stMarkdownContainer"] p:last-child,
+[data-testid="stPopoverBody"] [data-testid="stWidgetLabel"] p{text-box:trim-both cap alphabetic}
+[data-testid="stPopoverBody"]{padding:14px 24px 21px}
+.chips:last-child{margin-bottom:0}
+/* A chart that ends a block: its legend sits on the bottom edge of the chart area, so take back the space below the legend */
+:is(div[class*="st-key-card_"],[data-testid="stTabPanel"],[data-testid="stExpanderDetails"] > div)
+ > [data-testid="stElementContainer"]:last-child:has([data-testid="stVegaLiteChart"]){margin-bottom:-8px}
+[data-testid="stAlertContainer"] p{text-box:trim-both cap alphabetic!important}
+[data-testid="stMarkdownContainer"]:has(> div:last-child){margin-bottom:0}
+/* No link icon next to headings */
+[data-testid="stHeaderActionElements"],:is(h1,h2,h3,h4,h5,h6) > a[href^="#"]{display:none!important}
 [data-testid="stTabPanel"]{margin-top:12px}
 /* Layout: blocks in one row share the tallest height; the last block of each column stretches to fill it.
    Rows of buttons and inputs keep their own alignment. */
@@ -57,10 +77,11 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 .hero .sub{font-size:.85rem}
 .stat{background:#fff;border:2px solid var(--ink);border-radius:20px;box-shadow:4px 4px 0 var(--ink);padding:14px 18px;min-height:124px;
  height:calc(100% - 6px);box-sizing:border-box;margin-bottom:6px}
+.stat,.tile{display:flex;flex-direction:column;justify-content:center}
 .stat .label{font-size:.85rem;color:var(--muted);font-weight:600}
 .stat .value{font-family:'Bricolage Grotesque',sans-serif;font-size:2rem;font-weight:800;line-height:1.15;color:var(--ink)}
 .stat .sub{font-size:.8rem;color:var(--muted)}
-.notice{display:flex;gap:12px;align-items:flex-start;border:2px solid var(--ink);border-radius:18px;padding:12px 16px;margin:0 0 12px;
+.notice{display:flex;gap:12px;align-items:center;border:2px solid var(--ink);border-radius:18px;padding:16px;margin:0 0 12px;
  line-height:1.5;font-size:.95rem;box-shadow:3px 3px 0 var(--ink)}
 .notice .icon{flex:none;width:26px;height:26px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:800;
  border:2px solid var(--ink)}
@@ -74,9 +95,9 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 .chip,.chip *{color:var(--ink)!important}.chip.up{background:var(--mist)}.chip.down{background:var(--peach)}.chip.gold{background:var(--mango)}.chip.dark{background:var(--ink)}.chip.dark,.chip.dark *{color:#fff!important}
 /* Greeting */
 .greet{display:flex;gap:18px;align-items:center}
-.greet .hi{font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--pp)}
+.greet .hi{font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--pp);margin-bottom:10px}
 .greet .date{font-family:'Bricolage Grotesque',sans-serif;font-size:2.3rem;font-weight:800;line-height:1.05;color:var(--ink)}
-.bubble{position:relative;background:#fff;border:2px solid var(--ink);border-radius:16px;padding:8px 14px;margin-top:8px;font-size:.98rem;
+.bubble{position:relative;background:#fff;border:2px solid var(--ink);border-radius:16px;padding:12px 14px;margin-top:8px;font-size:.98rem;
  display:inline-block;color:var(--ink)}
 /* Prepare card */
 .prep{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
@@ -123,11 +144,11 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 .kitchen .num{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:8rem;line-height:.9;color:#fff}
 .kitchen .lab{font-size:1.3rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--lav)}
 .kitchen .sub{font-size:1.4rem;color:var(--lav)}
-.kday{background:#2e1a5c;border:2px solid #3b1f73;border-radius:18px;padding:14px;text-align:center;color:#fff}
-.kday .d{font-size:1.2rem;color:var(--lav)}.kday .v{font-family:'Bricolage Grotesque',sans-serif;font-size:2.4rem;font-weight:800}
+.kday{background:#2e1a5c;border:2px solid #3b1f73;border-radius:18px;padding:18px;text-align:center;color:#fff;display:flex;flex-direction:column;gap:12px}
+.kday .d{font-size:1.2rem;line-height:1.2;color:var(--lav)}.kday .v{font-family:'Bricolage Grotesque',sans-serif;font-size:2.4rem;font-weight:800;line-height:1.1}
 /* Events */
 .events{display:flex;flex-direction:column;gap:6px}
-.ev{border:2px solid var(--ink);border-radius:12px;padding:6px 10px;font-size:.88rem;background:#fff}
+.ev{border:2px solid var(--ink);border-radius:12px;padding:10px 12px;font-size:.88rem;line-height:1.3;background:#fff}
 .ev.ev-warning{background:var(--rose)}.ev.ev-badge{background:var(--mist)}.ev.ev-period{background:var(--butter)}
 /* Buttons */
 .stButton button,.stDownloadButton button,.stFormSubmitButton button,[data-testid="stPageLink"] a,[data-testid="stPopover"] > div > button,
@@ -137,6 +158,8 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 /* Collapsible sections in the same outlined style as the cards */
 [data-testid="stExpander"] details{border:2px solid var(--ink)!important;border-radius:18px;box-shadow:4px 4px 0 var(--ink);background:#fff}
 [data-testid="stExpander"]{margin-bottom:6px}
+[data-testid="stExpander"] summary{padding:12px 16px}
+[data-testid="stExpanderDetails"]{padding:16px}
 .stButton button:hover,.stDownloadButton button:hover,.stFormSubmitButton button:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
 .stButton button:active,.stFormSubmitButton button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
 [data-testid="stPageLink"] a{background:#fff;border-radius:999px;padding:0 16px}
@@ -178,7 +201,7 @@ def hero(label, value, sub):
 
 def stat(label, value, sub=""):
     html(f'<div class="stat"><div class="label">{escape(label)}</div><div class="value">{escape(value)}</div>'
-         f'<div class="sub">{escape(sub)}</div></div>')
+         + (f'<div class="sub">{escape(sub)}</div>' if sub else "") + "</div>")
 
 
 def notice(kind, title, text):
@@ -283,7 +306,7 @@ def prepare_card(prepare, expected, lo, hi, level):
 def rings(r):
     # Three rings for this week: days with enough food, days with low leftovers, days recorded
     parts = [(r["enough"], PURPLE, 64), (r["low"], MANGO, 48), (r["recorded"], PINK, 32)]
-    svg = ['<svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label="This week rings">']
+    svg = ['<svg width="140" height="140" viewBox="5 5 140 140" role="img" aria-label="This week rings">']
     for value, colour, radius in parts:
         frac = min(value / r["open_days"], 1) if r["open_days"] else 0
         svg.append(f'<circle cx="75" cy="75" r="{radius}" stroke="#ede9fe" stroke-width="12" fill="none"/>')
@@ -329,7 +352,7 @@ def tiles(items, animate=True, columns=None):
         attrs = (f' data-count="{t["value"]}" data-dec="{t.get("decimals", 0)}" data-pre="{escape(t.get("prefix", ""))}"'
                  f' data-suf="{escape(t.get("suffix", ""))}"') if animate and t["value"] is not None and not t.get("static") else ""
         cells.append(f'<div class="tile {t.get("kind", "")}"><div class="v"{attrs}>{escape(shown)}</div>'
-                     f'<div class="l">{escape(t["label"])}</div><div class="s">{escape(t.get("sub", ""))}</div>'
+                     f'<div class="l">{escape(t["label"])}</div>' + (f'<div class="s">{escape(t["sub"])}</div>' if t.get("sub") else "") +
                      f'{mascot_img(t["art"], 110) if t.get("art") else ""}</div>')
     grid = f' style="grid-template-columns:{columns}"' if columns else ""
     st.html(f'<div class="tilewrap"><div class="tiles"{grid}>{"".join(cells)}</div></div>')
@@ -384,7 +407,7 @@ def heatmap(out, closed=()):
     svg.append("</svg>")
     key = "".join(f'<span style="margin-right:12px"><span class="dot" style="background:{c}"></span>{lab}</span>' for _, lab, c in LEFTOVER_BINS)
     key += f'<span><span class="dot" style="background:{CORAL}"></span>ran short</span>'
-    html(f'<div style="overflow-x:auto">{"".join(svg)}</div><div style="font-size:.82rem;color:#4b4266;margin-top:6px">Leftovers: {key}</div>')
+    html(f'<div style="overflow-x:auto">{"".join(svg)}</div><div class="endnote" style="font-size:.82rem;color:#4b4266;margin-top:8px">Leftovers: {key}</div>')
 
 
 def flow(imp):
@@ -394,7 +417,7 @@ def flow(imp):
     html(f'<div class="display" style="font-size:2.2rem;font-weight:800">{n(imp["prepared"])}</div><div>meals prepared</div>'
          f'<div class="flow"><div style="width:{100 * eaten / total:.1f}%;background:{PURPLE};color:#fff">{n(eaten)} eaten</div>'
          f'<div style="width:{max(100 * left / total, 4):.1f}%;background:{CORAL}"></div></div>'
-         f'<div style="font-size:.9rem">{n(left)} left over ({100 * left / total:.1f} % of what was prepared). '
+         f'<div class="endnote" style="font-size:.9rem">{n(left)} left over ({100 * left / total:.1f} % of what was prepared). '
          f'Plus {n(imp["short"])} meals short on the days food ran out.</div>')
 
 
@@ -443,11 +466,11 @@ def dial(value, top, label, text, lower_better=False):
     frac = min(max(value / top, 0), 1)
     frac = 1 - frac if lower_better else frac
     return (f'<div class="stat" style="text-align:center"><div class="label">{escape(label)}</div>'
-            f'<svg width="150" height="84" viewBox="0 0 150 84" role="img" aria-label="{escape(label)} {escape(text)}">'
+            f'<svg width="150" height="78" viewBox="0 0 150 78" role="img" aria-label="{escape(label)} {escape(text)}">'
             f'<path d="{_arc(75, 78, 60, -90, 90)}" stroke="#ede9fe" stroke-width="14" fill="none" stroke-linecap="round"/>'
             + (f'<path d="{_arc(75, 78, 60, -90, -90 + 180 * frac)}" stroke="#6d28d9" stroke-width="14" fill="none" stroke-linecap="round"/>'
                if frac > 0.005 else "")
-            + f'<text x="75" y="74" text-anchor="middle" font-size="20" font-weight="800" fill="#1e1033" '
+            + f'<text x="75" y="76" text-anchor="middle" font-size="20" font-weight="800" fill="#1e1033" '
             f'font-family="Bricolage Grotesque,Segoe UI,sans-serif">{escape(text)}</text></svg></div>')
 
 
@@ -474,7 +497,9 @@ def bar_height(bars):
 def chart(spec, height):
     # Draw a chart at a fixed height in pixels (plot plus title, axis and legend), so it never gets squeezed;
     # no background of its own, so it sits cleanly on its card
-    st.altair_chart(spec.configure(background="transparent"), width="stretch", height=height)
+    spec = spec.properties(padding={"top": 0, "left": 0, "right": 6, "bottom": 0})
+    spec = spec.configure(background="transparent", autosize=alt.AutoSizeParams(type="fit", contains="padding")).configure_legend(padding=0)
+    st.altair_chart(spec, width="stretch", height=height)
 
 
 def contribution_chart(contrib, cond, names, title):

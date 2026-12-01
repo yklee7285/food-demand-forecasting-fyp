@@ -71,7 +71,7 @@ def stage():
         st.markdown("#### Meals sold and forecast, drawing day by day")
         frame = now.drop(columns="Forecast").rename(columns={"Sold": "Meals sold", "Expected": "Forecast"})[["Date", "Meals sold", "Forecast", "Low", "High"]]
         frame["Reasons"] = frame["Date"].map(reasons)
-        ui.chart(ui.sold_vs_forecast(frame, domain=(out["Date"].iloc[0], out["Date"].iloc[-1])), 360)
+        ui.chart(ui.sold_vs_forecast(frame, domain=(out["Date"].iloc[0], out["Date"].iloc[-1])), 310)
     with right:
         saved = r["Saved"]
         ui.tiles([{"value": abs(saved), "label": "fewer meals thrown away so far" if saved >= 0 else "more meals left over so far",
