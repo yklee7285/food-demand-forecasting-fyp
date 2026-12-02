@@ -1,4 +1,4 @@
-"""Today: how many meals to prepare, why, this week's progress, Beat the forecast and the end-of-day record."""
+"""Today's plan: how many meals to prepare and why, the week ahead and the end-of-day record."""
 import streamlit as st
 
 import insights
@@ -8,33 +8,44 @@ import store
 import ui
 
 day = store.current_day()
-level = st.session_state.get("level", 80)
 raw_log = store.load()
 log = insights.outcomes(raw_log)
 closed = store.closed_days()
-guesses = store.guesses()
-results = play.beat(log, guesses)
 period = model.period_of(day)
 
 # ---------- Greeting ----------
 with st.container(key="card_greet"):
-    mood, message = play.mood(log)
-    tags = []
-    if not log.empty:
-        run = play.streak(log)
-        tags.append((f"{run}-day streak with enough food" if run else "A new streak starts today", "gold" if run >= 3 else ""))
-        found = play.badges(log)
-        tags.append((f"{sum(b['earned'] for b in found)} of {len(found)} badges", "up"))
+    message = (f"Here is the plan for {day:%A}. Record the meals sold at the end of the day and the next plan will use them."
+               if not log.empty else "Hello! Here is how many meals to prepare today. Record the meals sold tonight.")
     face, words = st.columns([1, 7], vertical_alignment="center")
-    face.markdown(ui.mascot(mood, 110), unsafe_allow_html=True)
+    face.markdown(ui.mascot("hello", 110), unsafe_allow_html=True)
     with words:
-        ui.greeting(day, period or "", mood, message, tags, with_mascot=False)
+        ui.greeting(day, period or "", "hello", message, [("Demo: a day from the sample data (Aug–Dec 2026), not today's date", "")],
+                    with_mascot=False)
         if period is None:
             period = st.selectbox("This day is after the saved calendar. Which academic period is it?", model.PERIODS,
                                   key=f"period_{day.date()}")
         with st.container(horizontal=True, gap="medium", vertical_alignment="center"):
-            st.page_link("views/kitchen.py", label="Kitchen mode", icon=":material/tv:")
+            st.page_link("views/kitchen.py", label="Kitchen mode", icon=":material/tv:",
+                         help="A full-screen view with very large numbers, for a screen in the kitchen.")
             print_slot = st.empty()
+            if st.session_state.get("hide_intro"):
+                st.button("How it works", key="show_intro", icon=":material/help:",
+                          on_click=lambda: st.session_state.update(hide_intro=False))
+
+# ---------- How it works ----------
+if not st.session_state.get("hide_intro"):
+    with st.container(key="card_intro"):
+        h1, h2 = st.columns([4, 1], vertical_alignment="center")
+        h1.markdown("#### How PlatePlan works")
+        h2.button("Got it, hide this", key="hide_intro_btn", on_click=lambda: st.session_state.update(hide_intro=True))
+        ui.html('''<div class="steps">
+<div class="step"><div class="k">1</div><div><b>Check the plan</b> below: how many meals to prepare, and why.</div></div>
+<div class="step"><div class="k">2</div><div><b>Cook to the plan.</b> Adjust it for special days; print the prep sheet.</div></div>
+<div class="step"><div class="k">3</div><div><b>Record the sales</b> at the end of the day. The next plan uses them.</div></div>
+</div>''')
+        st.caption(f"Demo with sample sales (Aug–Dec 2026): the date shown is the next day without recorded sales "
+                   f"({day:%a %d %b %Y}), not the real date. Recording a day moves on to the next.")
 
 if not log.empty:
     last = log.iloc[-1]
@@ -48,41 +59,15 @@ adj_key = f"adj_{day.date()}"
 adjustment, note = st.session_state.get(adj_key, (0, ""))
 expected = fc * (1 + adjustment / 100)
 lo, hi = insights.likely_range(expected)
-prepare = insights.plan(fc, level / 100, adjustment)
-week = model.week_ahead(day, sales, 7, period=period, closed=closed["Date"])
-outlook = week.iloc[:6]
-
-# ---------- Key numbers ----------
-recent = play.recent(log)
-k1, k2, k3, k4 = st.columns(4)
-with k1:
-    ui.stat("Prepare today (meals)", ui.n(prepare), f"enough food on about {level} % of days")
-with k2:
-    ui.stat("Next 7 open days (meals)", ui.n(insights.rnd(expected + week['Forecast'].iloc[1:].sum(), 100)),
-            f"expected, {week['Date'].iloc[0]:%a %d} to {week['Date'].iloc[-1]:%a %d %b}")
-with k3:
-    if recent["miss"] is None:
-        ui.stat("Forecasts off by lately (meals)", "–", "shown after the first recorded days")
-    else:
-        ui.stat("Forecasts off by lately (meals)", ui.n(recent["miss"]), f"a day on average, last {recent['miss_days']} ordinary days")
-with k4:
-    aim = f"aim: about 1 in {round(100 / (100 - level))} days" if level < 100 else ""
-    ui.stat("Days short lately", f"{recent['short']} of {recent['short_days']}" if recent["short_days"] else "–", aim)
+outlook = model.week_ahead(day, sales, 6, period=period, closed=closed["Date"])
 
 left, right = st.columns([3, 2], gap="medium")
 with left, st.container(key="hero_prepare"):
-    ui.prepare_card(prepare, expected, lo, hi, level)
-    with st.spinner("Working out the reasons..."):
-        base, contrib = ui.explain(tuple(cond.items()))
-    why = insights.reason(fc, base, contrib, cond)
-    st.markdown("**Why this number?**")
-    ui.chips(play.reason_chips(contrib, cond))
-    st.markdown(why)
+    card_slot = st.empty()
     if adjustment:
         st.markdown(f"**Special day:** {note or 'no reason given'}, so the plan expects "
                     f"{insights.nearest_level(adjustment).lower()} ({adjustment:+d} %). Usual day: {ui.n(insights.rnd(fc, 10))} meals.")
-
-    with st.expander("Special day? Adjust today's plan"):
+    with st.popover("Special day? Adjust the plan", icon=":material/event:"):
         st.caption("Use this when you expect more or fewer customers than a normal day, for example during exam week, "
                    "a campus event or heavy rain.")
         a1, a2 = st.columns(2)
@@ -107,72 +92,66 @@ with left, st.container(key="hero_prepare"):
         if buttons.button("Remove adjustment", key="clear_adj", disabled=not adjustment):
             st.session_state.pop(adj_key, None)
             st.rerun()
+    # The chance of enough food sets the safety margin; kept across pages in session state
+    with st.container(key="card_level"):
+        level = st.slider("Chance of having enough food (manager setting)", 50, 95,
+                          st.session_state.get("level", int(insights.DEFAULT_LEVEL * 100)), 5, format="%d%%", key="level_pick",
+                          help="Usually set by the manager. Higher means a bigger safety margin: fewer days running short, but more "
+                               "leftovers.")
+    st.session_state["level"] = level
+    prepare = insights.plan(fc, level / 100, adjustment)
+    with card_slot.container():
+        ui.prepare_card(prepare, expected, lo, hi, level)
 
-with right:
-    with st.container(key="card_rings"):
-        st.markdown("#### This week")
-        r = play.rings(log)
-        if r:
-            ui.rings(r)
-        else:
-            st.caption("The rings fill up as you record days this week.")
-    with st.container(key="butter_beat"):
-        st.markdown("#### Beat the forecast")
-        mine = guesses.loc[guesses["Date"] == day, "Guess"]
-        if not results.empty and results["Date"].iloc[-1] == log["Date"].iloc[-1]:
-            g = results.iloc[-1]
-            verdict = {"Team": "The team was closer!", "Forecast": "The forecast was closer this time.", "Tie": "A tie!"}[g["Winner"]]
-            st.markdown(f"{g['Date']:%a}: team guessed {ui.n(g['Guess'])}, forecast {ui.n(g['Expected'])}, "
-                        f"sold {ui.n(g['Sold'])}. **{verdict}**")
-        if len(mine):
-            st.markdown(f"Today's team guess: **{ui.n(mine.iloc[0])} meals**. We'll see who was closer after tonight's record.")
-        else:
-            st.caption("Think you know better? Guess today's sales. Tonight we'll see who was closer.")
-        g1, g2 = st.columns([3, 2], vertical_alignment="bottom")
-        guess = g1.number_input("Your guess", min_value=0, max_value=store.MAX_MEALS, value=None, step=10,
-                                key=f"guess_{day.date()}", placeholder="Meals")
-        if g2.button("Lock in" if not len(mine) else "Change", key="save_guess", disabled=guess is None):
-            store.save_guess(day, guess)
-            st.rerun()
-        score = play.beat_score(results)
-        ui.chips([(f"Team {score['team']} – Forecast {score['forecast']} this month", "dark")])
-
-sheet = insights.prep_sheet(day, cond["Academic_Period"], prepare, expected, lo, hi, why, level / 100, adjustment, note,
-                            outlook.iloc[1:])
-print_slot.download_button("Print prep sheet", sheet, file_name=f"prep_sheet_{day:%Y-%m-%d}.html", mime="text/html",
-                           help="Downloads a page for the kitchen. Open it and press Ctrl+P to print.")
-
-with st.container(key="card_week"):
+with st.spinner("Working out the reasons..."):
+    base, contrib = ui.explain(tuple(cond.items()))
+why = insights.reason(fc, base, contrib, cond)
+with right, st.container(key="card_why"):
+    st.markdown("#### Why this number?")
+    ui.chips(play.reason_chips(contrib, cond))
+    st.markdown(why)
+with right, st.container(key="card_week"):
     st.markdown("#### Week ahead")
     week_slot = st.empty()
     today_why = {day: play.reason_text(contrib, cond)}
     with week_slot.container():
         ui.outlook(outlook, day, today_why)
-    st.caption("A rough guide: later days use these forecasts in place of sales not yet recorded. Closed days are skipped.")
+    st.caption("Expected meals for the next open days. Point at a day for the range its sales will most likely fall in, and the reasons. A rough guide: later "
+               "days use these forecasts in place of sales not yet recorded. Closed days are skipped.")
+
+sheet = insights.prep_sheet(day, cond["Academic_Period"], prepare, expected, lo, hi, why, level / 100, adjustment, note,
+                            outlook.iloc[1:])
+print_slot.download_button("Download prep sheet to print", sheet, file_name=f"prep_sheet_{day:%Y-%m-%d}.html", mime="text/html",
+                           help="Downloads a page for the kitchen. Open it and press Ctrl+P to print.")
 
 with st.container(key="card_record"):
     st.markdown("#### End of day: record today's sales")
-    sold_key = f"sold_{day.date()}"
+    sold_key, prep_key, same_key, out_key = (f"{k}_{day.date()}" for k in ("sold", "prep", "same", "ranout"))
     recorded = model.history()[model.meta()["target"]].get(day)
     if st.session_state.get("demo") and recorded is not None:
-        st.button("Fill in the recorded sales (demo)", key="demo_fill",
-                  on_click=lambda: st.session_state.update({sold_key: int(recorded)}))
-    with st.form("record", clear_on_submit=False, border=False):
-        f1, f2 = st.columns(2)
-        sold = f1.number_input("Meals sold (required)", min_value=0, max_value=store.MAX_MEALS, value=None, step=1,
-                               key=sold_key, placeholder="Type the number")
-        prepared = f2.number_input("Meals prepared (optional)", min_value=0, max_value=store.MAX_MEALS, value=None, step=1,
-                                   key=f"prep_{day.date()}", placeholder=f"For example {ui.n(prepare)}")
-        saved = st.form_submit_button(f"Save and go to {model.next_operating_day(day, closed['Date']):%a %d %b}", type="primary")
-    if saved:
-        problems = store.check(sold, prepared)
+        # Sample sales can be above the plan; the canteen can only sell what it prepared, so food runs out on those days
+        st.button("Fill in the recorded sales (demo)", key="demo_fill", on_click=lambda: st.session_state.update(
+            {sold_key: int(min(recorded, prepare)), same_key: True, out_key: bool(recorded >= prepare), prep_key: None}))
+    f1, f2 = st.columns(2)
+    sold = f1.number_input("Meals sold (required)", min_value=0, max_value=store.MAX_MEALS, value=None, step=1,
+                           key=sold_key, placeholder="Type the number")
+    ran_out = f1.checkbox("Food ran out before closing", key=out_key,
+                          help="Tick this if every meal was sold before closing time. On these days more customers may have "
+                               "wanted a meal, so the day is not used to judge how well the plan did.")
+    same = st.session_state.get(same_key, False)
+    prepared = f2.number_input("Meals prepared (leave empty if it was the plan)", min_value=0, max_value=store.MAX_MEALS,
+                               value=None, step=1, key=prep_key, placeholder=f"For example {ui.n(prepare)}", disabled=same)
+    if f2.checkbox(f"We prepared the planned amount ({ui.n(prepare)})", key=same_key):
+        prepared = prepare
+    if st.button(f"Save and go to {model.next_operating_day(day, closed['Date']):%a %d %b}", type="primary", key="save_day"):
+        problems = store.check(sold, prepared, prepare)
         if problems:
             for p in problems:
                 st.error(p)
         else:
-            store.save(day, sold, prepared, fc, prepare, adjustment, note, period=cond["Academic_Period"])
+            store.save(day, sold, prepared, fc, prepare, adjustment, note, period=cond["Academic_Period"], ran_out=ran_out)
             used = prepared if prepared is not None else prepare
-            low = sold <= used and used - sold <= play.LOW_WASTE * used
+            low = not ran_out and sold < used and used - sold <= play.LOW_WASTE * used
             st.session_state["saved_msg"] = f"Saved {day:%a %d %b}: {ui.n(sold)} meals sold." + (
                 " A low-waste day, well done!" if low else "")
             st.session_state["confetti"] = low

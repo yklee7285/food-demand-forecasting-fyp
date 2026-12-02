@@ -1,15 +1,15 @@
 # PlatePlan: canteen meal planner
 
-A Streamlit dashboard for canteen staff. Each day it shows how many meals to prepare, the expected sales and a likely range, and the main reasons. At the end of the day staff record the meals sold (and, if they want, the meals prepared); the next day's forecast then uses those sales. Nasi the rice bowl keeps score with streaks, badges and a weekly review.
+A Streamlit dashboard for canteen staff. Each day it shows how many meals to prepare, the expected sales and a likely range, and the main reasons. At the end of the day staff record the meals sold, the meals prepared if different from the plan, and whether food ran out before closing; the next day's forecast then uses those sales. Nasi the rice bowl keeps score with streaks, badges and a weekly review.
 
 | Page | For | What it does |
 |---|---|---|
-| Today | Staff | Key numbers at a glance, plan for the day with reasons, special-day adjustment, this week's progress, Beat the forecast (guess the day's sales), week ahead (point at a day for its range and reasons), printable prep sheet, Kitchen mode, end-of-day record, closed days |
-| Impact | Manager | Meals and money saved compared with cooking the same amount every day, leftover calendar, badges, week in review, warnings, totals for a week, month or chosen dates, notes and corrections, CSV download, adding past days from a CSV file |
+| Today's plan | Staff | How it works (3 steps), meals to prepare with expected sales plus a safety margin (chance of enough food chosen on the card), reasons, special-day adjustment, week ahead (point at a day for its range and reasons), printable prep sheet, Kitchen mode, end-of-day record, closed days |
+| Results & records | Manager | Recorded days with warnings, totals for a week, month or chosen dates, leftover calendar, notes and corrections, CSV download, adding past days from a CSV file; team corner (streak, weekly rings, Beat the forecast, badges, week in review) |
 | What-if | Manager | How the forecast changes with a different academic period, price or recent sales, with ready-made scenarios |
-| Replay | Presentations | The past days played back as if the canteen had followed the plan |
-| Performance | Examiner | Accuracy with a switch to compare every model, training time, explanations, about and limitations |
-| Kitchen display | Kitchen screen | Today's amount in large type; open it from Today or at `/kitchen` |
+| Replay of past days | Presentations | Result over all 126 past days (simulated), then the test period played back as if the canteen had followed the plan |
+| Model performance | Examiner | Accuracy with a switch to compare every model, training time, explanations, about and limitations |
+| Kitchen display | Kitchen screen | Today's amount in large type; open it from Today's plan or at `/kitchen` |
 
 The forecasts come from the stacking ensemble (Random Forest, XGBoost and SVR) trained in `notebooks/synthetic_canteen/canteen_methodology_improved.ipynb`. The dashboard loads the saved model from `artifacts/` and never retrains it. Recorded days are kept in `data/daily_log.csv`, closed days (for example public holidays) in `data/closed_days.csv` and staff guesses in `data/guesses.csv`.
 

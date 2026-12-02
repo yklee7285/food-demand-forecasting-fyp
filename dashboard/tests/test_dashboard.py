@@ -31,14 +31,20 @@ import play  # noqa: E402
 import store  # noqa: E402
 
 
-def record_recorded_days(k):
-    # Record the first k test days with their recorded sales, as staff would; returns the forecasts shown
+def record_recorded_days(k, exact=False):
+    # Record the first k test days with their recorded sales, as staff would; returns the forecasts shown. With exact,
+    # the full recorded sales are kept by entering enough meals prepared
     shown = []
     for _ in range(k):
         day = store.current_day()
         fc = model.forecast(model.conditions(day, store.sales()))
         shown.append(fc)
-        store.save(day, int(model.history().loc[day, model.meta()["target"]]), None, fc, insights.plan(fc))
+        sold, plan = int(model.history().loc[day, model.meta()["target"]]), insights.plan(fc)
+        # The canteen can only sell what it prepared: on busier days all the plan is sold and food runs out
+        if exact:
+            store.save(day, sold, max(sold, plan), fc, plan)
+        else:
+            store.save(day, min(sold, plan), None, fc, plan, ran_out=sold >= plan)
     return shown
 
 
@@ -62,7 +68,7 @@ def test_parity_all_test_days():
 
 def test_daily_loop_reproduces_notebook():
     # Recording the recorded sales day by day gives exactly the notebook's forecasts for the next days
-    shown = record_recorded_days(8)
+    shown = record_recorded_days(8, exact=True)
     assert np.abs(np.array(shown) - model.csv("test_predictions")["Stacking 1"].iloc[:8].to_numpy()).max() < 0.5
     assert store.current_day() == model.csv("test_predictions").index[8]
 
@@ -112,9 +118,25 @@ def test_plan_and_outcomes():
                         "Forecast": [7000.0, 4000.0], "Plan": [7500, 4400], "Adjustment (%)": [0, 0], "Note": ["", ""],
                         "Prepared": [7600, None], "Sold": [7200, 4600]})
     out = insights.outcomes(log)
-    assert list(out["Leftover"]) == [400, 0] and list(out["Short"]) == [0, 200]
+    assert list(out["Leftover"]) == [400, 0] and list(out["RanOut"]) == [False, True]
     assert "400 meals were left over" in insights.compare(out.iloc[0])
-    assert "200 meals short" in insights.compare(out.iloc[1])
+    assert "Food ran out" in insights.compare(out.iloc[1]) and not out["Unusual"].iloc[1]
+    assert not out["Counted"].iloc[1]
+
+
+def test_sold_cannot_exceed_prepared():
+    assert store.check(7000, 6900)
+    assert store.check(7000, None, 6900)                        # blank prepared means the plan was prepared
+    assert not store.check(6900, None, 6900) and not store.check(6900, 7000, 6000)
+    with pytest.raises(ValueError):
+        store.save(model.test_start(), 7000, 6900, 7000.0, 7500)
+    store.save(model.test_start(), 7500, None, 7000.0, 7500, ran_out=True)
+    assert bool(store.load()["Ran out"].iloc[0])
+    store.set_ran_out(model.test_start(), False)
+    out = insights.outcomes(store.load())
+    assert not store.load()["Ran out"].iloc[0] and out["RanOut"].iloc[0]   # all of the plan sold still counts as running out
+    s = insights.summary(out)
+    assert s["ran_out"] == 1 and s["known_days"] == 0
 
 
 def test_reason_wording():
@@ -173,10 +195,10 @@ def test_accuracy_drift_and_on_track():
 def test_running_short_warning():
     short4 = fake_log([0] * 7, prepared_gap=[100, 100, 100, 100, -100, -100, -100])
     short3 = fake_log([0] * 7, prepared_gap=[100, 100, 100, -100, -100, -100, -100])
-    assert "Food keeps running short" in titles(short4, 0.8)
-    assert "Food keeps running short" not in titles(short3, 0.8)
-    assert "Food keeps running short" in titles(short3, 0.95)
-    assert "Food keeps running short" not in titles(short4, 0.5)
+    assert "Food keeps running out" in titles(short4, 0.8)
+    assert "Food keeps running out" not in titles(short3, 0.8)
+    assert "Food keeps running out" in titles(short3, 0.95)
+    assert "Food keeps running out" not in titles(short4, 0.5)
 
 
 def test_closed_days():
@@ -271,9 +293,12 @@ def test_record_through_the_page():
     assert not [b for b in at.button if b.key == "demo_fill"]          # hidden unless demo mode is on
     at.toggle(key="demo").set_value(True).run()
     at.button(key="demo_fill").click().run()
-    at.get("form_submit_button")[0].click().run()
+    assert at.checkbox(key="same_2026-08-07").value
+    at.button(key="save_day").click().run()
     assert not at.exception
     assert store.current_day() == pd.Timestamp("2026-08-08")
+    row = store.load().iloc[0]
+    assert row["Sold"] <= row["Plan"] and bool(row["Ran out"]) == (row["Sold"] == row["Plan"])
     at.button(key="undo").click().run()
     assert store.load().empty
 
@@ -296,8 +321,8 @@ def test_streak_rings_and_mood():
     record_recorded_days(6)
     out = insights.outcomes(store.load())
     expected = 0
-    for short in out["Short"][::-1]:
-        if short > 0:
+    for ran_out in out["RanOut"][::-1]:
+        if ran_out:
             break
         expected += 1
     assert play.streak(out) == expected
@@ -341,6 +366,9 @@ def test_new_pages_work():
     record_recorded_days(8)
     at = app_test()
     at.run()
+    at.slider(key="level_pick").set_value(90).run()                     # the safety-margin choice is on the plan card
+    assert not at.exception and at.session_state["level"] == 90
+    at.switch_page("views/records.py").run()
     at.number_input(key=f"guess_{store.current_day().date()}").set_value(7000).run()
     at.button(key="save_guess").click().run()
     assert not at.exception and store.guesses()["Guess"].tolist() == [7000]

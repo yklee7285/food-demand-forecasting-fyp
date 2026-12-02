@@ -45,7 +45,7 @@ def board():
         ui.chips(play.reason_chips(contrib, cond) + ([(f"Special day: {note}", "gold")] if adjustment else []))
     c2.markdown(f'<div class="kitchen" style="margin-top:2rem"><div class="lab">Expected to sell</div>'
                 f'<div class="num" style="font-size:4.5rem">{ui.n(insights.rnd(expected, 10))}</div>'
-                f'<div class="sub">likely {ui.n(insights.rnd(lo, 10))} – {ui.n(insights.rnd(hi, 10))}</div></div>',
+                f'<div class="sub">most likely {ui.n(insights.rnd(lo, 10))} – {ui.n(insights.rnd(hi, 10))}</div></div>',
                 unsafe_allow_html=True)
     rest = model.week_ahead(day, sales, 6, period=period, closed=closed["Date"]).iloc[1:]
     st.markdown('<div class="kitchen"><div class="lab" style="margin-top:1.5rem">Rest of the week</div></div>', unsafe_allow_html=True)

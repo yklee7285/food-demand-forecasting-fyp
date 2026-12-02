@@ -9,7 +9,7 @@ from scipy.stats import binom
 import model
 
 DEFAULT_LEVEL = 0.80        # default chance of having enough food
-RANGE = (0.10, 0.90)        # the likely range covers 8 in 10 past days
+RANGE = (0.10, 0.90)        # the "most likely" range: 10th to 90th percentile of past misses
 UNUSUAL = (0.025, 0.975)    # a day outside this wider band (about 1 in 20 days) is flagged as unusual
 THRESHOLD = 100             # reasons smaller than this many meals are not mentioned
 ALERT_DAYS, ALERT_MIN = 14, 7   # the accuracy checks use the last 14 ordinary days, from 7 onwards
@@ -124,8 +124,10 @@ def window_limits():
 
 
 def outcomes(log):
-    # Recorded days with the expected sales (after any adjustment), likely range, leftovers, shortfall and checks
-    cols = ["Expected", "Low", "High", "Used", "Leftover", "Short", "Value", "Difference", "Unusual", "Explained", "Counted"]
+    # Recorded days with the expected sales (after any adjustment), likely range, leftovers, whether food ran out and checks.
+    # When food runs out the sales are only a lower limit of demand, so those days are left out of the accuracy checks.
+    cols = ["Expected", "Low", "High", "Used", "Leftover", "RanOut", "Value", "Difference", "Unusual", "Explained",
+            "Counted", "Plain"]
     if log.empty:
         return log.assign(**{c: [] for c in cols})
     out = log.copy()
@@ -134,15 +136,17 @@ def outcomes(log):
     out["Low"], out["High"] = out["Expected"] + lo, out["Expected"] + hi
     out["Used"] = out["Prepared"].fillna(out["Plan"])
     out["Leftover"] = (out["Used"] - out["Sold"]).clip(lower=0)
-    out["Short"] = (out["Sold"] - out["Used"]).clip(lower=0)
+    flagged = out["Ran out"].astype(bool) if "Ran out" in out else False
+    out["RanOut"] = flagged | (out["Sold"] >= out["Used"])
     out["Value"] = out["Leftover"] * out["Date"].map(model.price_of)
     out["Difference"] = out["Sold"] - out["Expected"]
     limits, busy = unusual_limits(), _busy(out["Date"])
     lower = np.where(busy, limits[True][0], limits[False][0])
     upper = np.where(busy, limits[True][1], limits[False][1])
-    out["Unusual"] = (out["Difference"] < lower) | (out["Difference"] > upper)
+    out["Unusual"] = ((out["Difference"] < lower) | (out["Difference"] > upper)) & ~out["RanOut"]
     out["Explained"] = out["Note"].str.strip() != ""
-    out["Counted"] = (out["Adjustment (%)"] == 0) & ~out["Explained"]      # ordinary days, used in the 14-day checks
+    out["Plain"] = (out["Adjustment (%)"] == 0) & ~out["Explained"]        # no special-day change and no note
+    out["Counted"] = out["Plain"] & ~out["RanOut"]                          # ordinary days, used in the 14-day checks
     return out
 
 
@@ -154,12 +158,13 @@ def compare(row):
              "above the expected range" if row["Sold"] > row["High"] else "below the expected range")
     if row["Unusual"]:
         where = "far " + where
-    text = f"Sold {n(row['Sold'])} meals, {n(abs(rnd(diff, 10)))} {'more' if diff > 0 else 'fewer'} than {against}, {where}."
     made = "prepared" if pd.notna(row["Prepared"]) else "planned"
+    if row["RanOut"]:
+        return (f"Food ran out: all {n(row['Used'])} meals {made} were sold, against a {against} of "
+                f"{n(rnd(row['Expected'], 10))}. More customers may have wanted a meal, but how many is not known.")
+    text = f"Sold {n(row['Sold'])} meals, {n(abs(rnd(diff, 10)))} {'more' if diff > 0 else 'fewer'} than {against}, {where}."
     if row["Leftover"] > 0:
         text += f" {n(row['Used'])} {made}, so {n(row['Leftover'])} meals were left over."
-    elif row["Short"] > 0:
-        text += f" {n(row['Used'])} {made}, so {n(row['Short'])} meals short."
     return text
 
 
@@ -186,20 +191,21 @@ def alerts(out, level=DEFAULT_LEVEL):
             found.append(("explained", f"Explained: {r['Date']:%a %d %b}", f"{what} Note: {r['Note']}"))
         else:
             found.append(("warning", f"Unusual day: {r['Date']:%a %d %b}",
-                          f"{what} That is far outside the expected range. Add a note in the table on the Impact page "
+                          f"{what} That is far outside the expected range. Add a note in the Recorded days table below "
                           f"if you know why (for example an event), or correct the number if it was typed wrongly."))
     ordinary = out[out["Counted"]]
-    last7 = ordinary.tail(SHORT_DAYS)
+    last7 = out[out["Plain"]].tail(SHORT_DAYS)
     k = short_limit(level)
-    if k and len(last7) == SHORT_DAYS and (last7["Short"] > 0).sum() >= k:
-        found.append(("warning", "Food keeps running short",
-                      f"Food ran short on {(last7['Short'] > 0).sum()} of the last {SHORT_DAYS} ordinary days, more than "
-                      f"expected. Consider raising 'Chance of having enough food' in the sidebar."))
+    if k and len(last7) == SHORT_DAYS and last7["RanOut"].sum() >= k:
+        found.append(("warning", "Food keeps running out",
+                      f"Food ran out on {last7['RanOut'].sum()} of the last {SHORT_DAYS} days without a special-day change "
+                      f"or note, more than "
+                      f"expected. Consider raising 'Chance of having enough food' on the Today's plan page."))
     window = ordinary.tail(ALERT_DAYS)
     if len(window) >= ALERT_MIN:
         size_limit, lean_limit = window_limits()
         avg, lean, usual = window["Difference"].abs().mean(), window["Difference"].mean(), training_difference()
-        days = f"Over the last {len(window)} ordinary days"
+        days = f"Over the last {len(window)} ordinary days (days without a special-day change or note, where food did not run out)"
         if avg > size_limit:
             found.append(("warning", "Forecasts need updating",
                           f"{days} the forecasts were off by {n(avg)} meals on average, much more than usual "
@@ -227,24 +233,28 @@ def period_rows(out, period):
 
 
 def summary(rows):
-    # Totals for a set of recorded days, with what preparing the same amount every day would have given
+    # Totals for a set of recorded days. The comparison with preparing the same amount every day uses only the days
+    # when food did not run out, because only then are the sales the full demand
     fixed = round(model.csv("oof_residuals")["Actual"].mean())
-    return {"days": len(rows), "enough": int((rows["Short"] == 0).sum()), "leftover": rows["Leftover"].sum(),
-            "value": rows["Value"].sum(), "short": rows["Short"].sum(), "short_days": int((rows["Short"] > 0).sum()),
-            "difference": rows["Difference"].abs().mean() if len(rows) else 0.0, "fixed": fixed,
-            "fixed_leftover": (fixed - rows["Sold"]).clip(lower=0).sum(), "fixed_short": (rows["Sold"] - fixed).clip(lower=0).sum()}
+    known = rows[~rows["RanOut"]] if len(rows) else rows
+    return {"days": len(rows), "enough": int((~rows["RanOut"]).sum()) if len(rows) else 0,
+            "ran_out": int(rows["RanOut"].sum()) if len(rows) else 0, "leftover": rows["Leftover"].sum(),
+            "value": rows["Value"].sum(), "difference": known["Difference"].abs().mean() if len(known) else 0.0, "fixed": fixed,
+            "known_days": len(known), "known_leftover": known["Leftover"].sum(),
+            "fixed_leftover": (fixed - known["Sold"]).clip(lower=0).sum(), "fixed_ran_out": int((known["Sold"] >= fixed).sum())}
 
 
 # ---------- Test period (for the Performance page) ----------
 
 def backtest(level=DEFAULT_LEVEL):
-    # Leftovers and shortfall on the test days for the plan, the plain forecast and a fixed daily amount
+    # Leftovers and unmet demand on the test days for the plan, the plain forecast and a fixed daily amount; unmet demand
+    # can be counted here only because the past sales in this data stand for full demand
     tp = model.csv("test_predictions")
     sold, fc = tp["Actual"].to_numpy(), tp["Stacking 1"].to_numpy()
     fixed = round(model.csv("oof_residuals")["Actual"].mean())
     rules = {f"Plan ({level:.0%} chance of enough)": np.array([plan(f, level) for f in fc]),
              "Plain forecast": np.round(fc), "Same amount every day": np.full(len(sold), fixed)}
-    return pd.DataFrame({k: {"Leftover meals": np.clip(p - sold, 0, None).sum(), "Meals short": np.clip(sold - p, 0, None).sum(),
+    return pd.DataFrame({k: {"Leftover meals": np.clip(p - sold, 0, None).sum(), "Unmet demand (estimated)": np.clip(sold - p, 0, None).sum(),
                              "Days with enough food": int((p >= sold).sum())} for k, p in rules.items()}).T
 
 
@@ -262,7 +272,7 @@ td{{border:1px solid #888;padding:8px;font-size:14px}}.lines div{{margin:22px 0}
 <div style="border-bottom:2px solid #111;padding-bottom:12px"><div style="font-size:13px;font-weight:700;letter-spacing:.05em">KITCHEN PREP SHEET</div>
 <h1>{day:%A %d %B %Y}</h1><div>{escape(period)}</div></div>
 <div class="box"><div style="font-weight:700">Prepare</div><div class="big">{n(prepare)} meals</div>
-<div style="margin-top:8px">Expected to sell {n(fc)} · likely {n(lo)} – {n(hi)} · enough food on about {level:.0%} of days</div></div>
+<div style="margin-top:8px">Expected to sell {n(fc)} · most likely between {n(lo)} and {n(hi)} · enough food on about {level:.0%} of days</div></div>
 <p><b>Why:</b> {escape(why)}</p><p><b>Special-day adjustment:</b> {adj}</p>
 <p><b>Rest of the week (rough guide)</b></p><table><tr>{cells}</tr></table>
 <div class="lines"><div>Meals prepared: ____________ &nbsp;&nbsp; Meals sold: ____________</div><div>Checked by: ____________ &nbsp;&nbsp; Notes: ______________________</div></div>

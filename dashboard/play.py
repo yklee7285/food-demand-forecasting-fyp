@@ -5,7 +5,7 @@ import pandas as pd
 import insights
 import model
 
-LOW_WASTE = 0.05      # a low-waste day leaves at most 5 % of what was prepared and does not run short
+LOW_WASTE = 0.05      # a low-waste day leaves at most 5 % of what was prepared and food does not run out
 LOW_LEFTOVER = 0.10   # the weekly ring counts days that leave at most 10 % of what was prepared
 SHARP = 50            # a sharpshooter day sells within 50 meals of the expected number
 
@@ -24,10 +24,9 @@ def impact(out):
     fixed = fixed_amount()
     price = out["Date"].map(model.price_of)
     fixed_left = (fixed - out["Sold"]).clip(lower=0)
-    fixed_short = (out["Sold"] - fixed).clip(lower=0)
     left, left_value, fixed_value = out["Leftover"].sum(), out["Value"].sum(), (fixed_left * price).sum()
     return {"days": len(out), "fixed": fixed, "leftover": left, "fixed_leftover": fixed_left.sum(),
-            "short": out["Short"].sum(), "fixed_short": fixed_short.sum(),
+            "ran_out": int(out["RanOut"].sum()), "fixed_ran_out": int((out["Sold"] >= fixed).sum()),
             "meals_saved": fixed_left.sum() - left, "money_saved": fixed_value - left_value,
             "waste_reduction": 100 * (1 - left / fixed_left.sum()) if fixed_left.sum() else None,
             "money_reduction": 100 * (1 - left_value / fixed_value) if fixed_value else None,
@@ -37,14 +36,14 @@ def impact(out):
 # ---------- Streaks, rings and mood ----------
 
 def low_waste(out):
-    return (out["Short"] == 0) & (out["Leftover"] <= LOW_WASTE * out["Used"])
+    return ~out["RanOut"] & (out["Leftover"] <= LOW_WASTE * out["Used"])
 
 
 def streak(out):
     # Days in a row, up to the last recorded day, with enough food
     count = 0
-    for short in out["Short"].iloc[::-1]:
-        if short > 0:
+    for ran_out in out["RanOut"].iloc[::-1]:
+        if ran_out:
             break
         count += 1
     return count
@@ -57,7 +56,7 @@ def rings(out):
         return None
     start = week["Date"].iloc[0] - pd.Timedelta(days=week["Date"].iloc[0].dayofweek)
     open_days = 6 - sum(1 for d in model_closed_in(start) if d.dayofweek < 6)
-    return {"enough": int((week["Short"] == 0).sum()), "low": int((week["Leftover"] <= LOW_LEFTOVER * week["Used"]).sum()),
+    return {"enough": int((~week["RanOut"]).sum()), "low": int((week["Leftover"] <= LOW_LEFTOVER * week["Used"]).sum()),
             "recorded": len(week), "open_days": max(open_days, len(week))}
 
 
@@ -68,17 +67,17 @@ def model_closed_in(start):
     return [d for d in closed if start <= d < start + pd.Timedelta(days=7)]
 
 
-def mood(out):
-    # Mascot mood and greeting from the last recorded day
+def mood(out, next_plan="Today's plan"):
+    # Mascot mood and message from the last recorded day
     if out.empty:
         return "hello", "Hello! Record today's sales at the end of the day and I'll keep score."
     last = out.iloc[-1]
     day = f"{last['Date']:%A}"
-    if last["Short"] > 0:
-        return "worried", f"{day} ran short by {insights.n(last['Short'])} meals. Today's plan has the usual safety margin."
+    if last["RanOut"]:
+        return "worried", f"Food ran out on {day}. {next_plan} has the usual safety margin."
     if last["Leftover"] <= LOW_LEFTOVER * last["Used"]:
         return "happy", f"{day} went well: only {insights.n(last['Leftover'])} meals left over."
-    return "okay", f"{day} had {insights.n(last['Leftover'])} meals left over. Let's aim lower today."
+    return "okay", f"{day} had {insights.n(last['Leftover'])} meals left over."
 
 
 # ---------- Beat the forecast ----------
@@ -114,7 +113,7 @@ def badges(out):
     fixed = fixed_amount()
     weeks = list(_weeks(out)) if not out.empty else []
     week_saved = max([((fixed - w["Sold"]).clip(lower=0).sum() - w["Leftover"].sum()) for _, w in weeks], default=0)
-    zero_short = any(len(w) >= 5 and (w["Short"] == 0).all() for _, w in weeks)
+    zero_short = any(len(w) >= 5 and (~w["RanOut"]).all() for _, w in weeks)
     low = int(low_waste(out).sum()) if not out.empty else 0
     explained = int((out["Unusual"] & out["Explained"]).sum()) if not out.empty else 0
     rows = [("Low-waste five", "5 days with at most 5 % left over and enough food", "5×", low >= 5, f"{min(low, 5)}/5"),
@@ -139,7 +138,7 @@ def week_review(out, results, monday):
         if not results.empty else {"team": 0, "forecast": 0, "tie": 0}
     return {"monday": monday, "days": len(week), "sold": week["Sold"].sum(), "daily": list(week["Sold"]),
             "labels": [f"{d:%a}" for d in week["Date"]], "busiest": busiest, "sharpest": sharpest,
-            "sharp_gap": float(gap.min()), "enough": int((week["Short"] == 0).sum()), "leftover": week["Leftover"].sum(),
+            "sharp_gap": float(gap.min()), "enough": int((~week["RanOut"]).sum()), "leftover": week["Leftover"].sum(),
             "saved": (fixed - week["Sold"]).clip(lower=0).sum() - week["Leftover"].sum(), "score": score}
 
 
@@ -155,10 +154,10 @@ def replay(level=insights.DEFAULT_LEVEL):
     out = insights.outcomes(log)
     fixed = fixed_amount()
     out["Saved"] = ((fixed - out["Sold"]).clip(lower=0) - out["Leftover"]).cumsum()
-    out["Enough so far"] = (out["Short"] == 0).cumsum()
+    out["Enough so far"] = (~out["RanOut"]).cumsum()
     run, streaks = 0, []
-    for short in out["Short"]:
-        run = 0 if short > 0 else run + 1
+    for ran_out in out["RanOut"]:
+        run = 0 if ran_out else run + 1
         streaks.append(run)
     out["Streak"] = streaks
     events = []
@@ -208,13 +207,13 @@ def past_reasons():
     return pd.Series(out, dtype=object)
 
 
-def recent(out, days=14, short_days=7):
-    # Headline numbers for the last ordinary days: average size of the miss and days that ran short
+def recent(out, days=14, ran_out_days=7):
+    # Headline numbers: average miss on the last ordinary days when food did not run out, and days food ran out lately
     ordinary = out[out["Counted"]] if not out.empty else out
     miss = ordinary.tail(days)
-    short = ordinary.tail(short_days)
+    last = out.tail(ran_out_days)
     return {"miss": float((miss["Sold"] - miss["Expected"]).abs().mean()) if len(miss) else None, "miss_days": len(miss),
-            "short": int((short["Short"] > 0).sum()), "short_days": len(short)}
+            "ran_out": int(last["RanOut"].sum()) if len(last) else 0, "ran_out_days": len(last)}
 
 
 def week_conditions(frame, sales, period=None):

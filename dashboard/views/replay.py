@@ -1,4 +1,4 @@
-"""Replay: the past days played back one by one, as if the canteen had followed the plan, for presentations."""
+"""Replay: the result over all past days, then the days played back one by one as if the canteen had followed the plan."""
 import streamlit as st
 
 import play
@@ -26,9 +26,32 @@ ss = st.session_state
 ss.setdefault("replay_i", 0)
 ss.setdefault("playing", False)
 
-ui.header("Replay · for presentations", f"{months} months in about a minute",
+ui.header("Replay of past days", f"{months} months in about a minute",
           f"The {len(out)} days from {out['Date'].iloc[0]:%d %b} to {out['Date'].iloc[-1]:%d %b %Y}, played back as if the "
           f"canteen had prepared the amount suggested each day (enough food on about {level} % of days).")
+
+# ---------- Result over all past days ----------
+back = play.impact(out)
+with st.container(key="card_overall"):
+    st.markdown(f"#### Over all {back['days']} past days")
+    st.caption(f"If the canteen had prepared the suggested amount every day, compared with cooking the same "
+               f"{ui.n(back['fixed'])} meals every day.")
+    ui.tiles([{"value": back["waste_reduction"], "decimals": 1, "suffix": " %", "kind": "big",
+               "label": "less food thrown away",
+               "sub": f"{ui.n(back['meals_saved'])} fewer meals left over ({ui.n(back['leftover'])} instead of "
+                      f"{ui.n(back['fixed_leftover'])})"},
+              {"value": back["money_reduction"], "decimals": 1, "suffix": " %", "label": "less money lost on leftovers",
+               "sub": f"RM {ui.n(back['money_saved'])} at each day's meal price"},
+              {"value": back["ran_out"], "label": "days food ran out", "kind": "gold",
+               "sub": f"instead of {back['fixed_ran_out']} with the fixed amount"},
+              {"value": back["days"] - back["ran_out"], "label": f"of {back['days']} days with enough food",
+               "sub": "food ran out on the other days"}],
+             animate=not ss.get("tiles_seen"), columns="1.5fr 1fr 1fr 1fr", flat=True)
+    ss["tiles_seen"] = True
+    st.caption("Simulated on the made-up sales used for this demonstration, where every customer is counted even on days "
+               "food ran out. Less food waste supports UN Sustainable Development Goal 12.3 (halve food waste by 2030).")
+
+st.markdown("### Day by day")
 
 
 def toggle():
@@ -62,7 +85,7 @@ def stage():
     st.slider("Day", 0, last, key="replay_i", label_visibility="collapsed")
     now = out.iloc[: i + 1]
     r = now.iloc[-1]
-    mood, message = play.mood(now)
+    mood, message = play.mood(now, next_plan="The next day's plan")
     ui.html(f'<div class="greet">{ui.mascot(mood, 72)}<div><div class="hi">Now showing · day {i + 1} of {len(out)}</div>'
             f'<div class="date" style="font-size:1.7rem">{r["Date"]:%A %d %B}</div>'
             f'<div class="bubble">{message}</div></div></div>')
@@ -90,4 +113,4 @@ def stage():
 
 stage()
 st.caption(f"A close forecast means sales within {play.SHARP} meals of the expected number. Unusual days are the ones "
-           f"far outside the expected range, about 1 in 20 days. Leftovers and shortfalls use the suggested amount.")
+           f"far outside the expected range, about 1 in 20 days. Leftovers and days food ran out use the suggested amount.")

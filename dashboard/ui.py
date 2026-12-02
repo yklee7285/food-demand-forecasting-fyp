@@ -12,7 +12,7 @@ import streamlit.components.v1 as components
 
 import model
 
-# Colours: purple main colour, mango for targets and things to press, coral only for alerts (running short, waste),
+# Colours: purple main colour, mango for targets and things to press, coral only for alerts (food running out, waste),
 # amber for "lowers the number" in charts, soft grey-purple for secondary lines, ink for outlines
 PURPLE, AMBER, GREY, MUTED, INK = "#6d28d9", "#d97706", "#a59bc4", "#4b4266", "#1e1033"
 MANGO, LILAC, LAVENDER, MIST = "#ffb020", "#c4b5fd", "#ddd6fe", "#ede9fe"
@@ -48,6 +48,9 @@ div[class*="st-key-card_"],div[class*="st-key-hero_"],div[class*="st-key-butter_
 :is(div[class*="st-key-card_"],[data-testid="stTabPanel"],[data-testid="stExpanderDetails"] > div)
  > [data-testid="stElementContainer"]:last-child:has([data-testid="stVegaLiteChart"]){margin-bottom:-8px}
 [data-testid="stAlertContainer"] p{text-box:trim-both cap alphabetic!important}
+div[class*="st-key-card_level"]{padding:16px 20px 20px}
+div[class*="st-key-card_level"] [data-testid="stSliderTickBar"]{opacity:1!important;visibility:visible!important;display:flex!important}
+div[class*="st-key-card_changed"] > [data-testid="stElementContainer"]:last-child:has([data-testid="stVegaLiteChart"]){margin-bottom:-2px}
 [data-testid="stMarkdownContainer"]:has(> div:last-child){margin-bottom:0}
 /* No link icon next to headings */
 [data-testid="stHeaderActionElements"],:is(h1,h2,h3,h4,h5,h6) > a[href^="#"]{display:none!important}
@@ -70,6 +73,8 @@ div[class*="st-key-peach_"]{background:var(--peach)}
 div[class*="st-key-dark_"]{background:var(--dark)}
 div[class*="st-key-hero_"] :is(p,h1,h2,h3,li,span,label,summary),div[class*="st-key-dark_"] :is(p,h1,h2,h3,li,span,label){color:#fff}
 div[class*="st-key-hero_"] [data-testid="stExpander"] details{background:#fff;border-radius:16px}
+div[class*="st-key-hero_"] div[class*="st-key-card_"] :is(p,span,label,summary,li,div){color:var(--ink)}
+div[class*="st-key-hero_"] :is([data-testid="stPopover"],[data-testid="stPopoverButton"]) :is(p,span,div){color:var(--ink)}
 div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,li){color:var(--ink)}
 .hero{background:var(--pp);color:#fff;border:2px solid var(--ink);border-radius:22px;box-shadow:4px 4px 0 var(--ink);padding:18px 20px;
  min-height:128px;box-sizing:border-box;margin-bottom:6px}
@@ -104,10 +109,24 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 .prep .num{font-family:'Bricolage Grotesque',sans-serif;font-size:clamp(3rem,4.6vw,4.2rem);font-weight:800;line-height:.95;color:#fff}
 .prep .lab{font-size:.85rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--lav)}
 .prep .sub{color:#fff;font-size:.95rem}
+.calc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:14px 0 8px;color:#fff}
+.calc span:nth-child(odd){background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.5);border-radius:10px;padding:3px 9px}
+.calc b{font-family:'Bricolage Grotesque',sans-serif;font-size:1.05rem}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.step{display:flex;gap:10px;align-items:center;border:2px solid var(--ink);border-radius:14px;padding:10px 12px;background:var(--mist);
+ font-size:.9rem;line-height:1.35}
+.step .k{flex:none;width:28px;height:28px;border-radius:99px;background:var(--pp);color:#fff;display:flex;align-items:center;
+ justify-content:center;font-weight:800;border:2px solid var(--ink)}
+.gkey{display:flex;flex-direction:column;gap:3px;margin-top:8px;font-size:.75rem;color:#fff}
+.gkey i{display:inline-block;vertical-align:middle;margin-right:6px}
+.gkey .kd{width:10px;height:10px;border-radius:99px;background:var(--pp);border:2px solid #fff}
+.gkey .kt{width:3px;height:12px;background:#d97706;border-radius:2px;margin:0 9px 0 4px}
+.gkey .kb{width:14px;height:8px;background:var(--lilac);border-radius:4px}
+@media (max-width:900px){.steps{grid-template-columns:1fr}}
 .pill{display:inline-block;background:var(--mango);color:var(--ink);border:2px solid var(--ink);border-radius:999px;padding:2px 12px;
  font-weight:700;margin-top:8px}
 /* Week ahead bars */
-.week{display:flex;gap:10px;align-items:flex-end;height:190px;padding-top:6px;margin-bottom:10px}
+.week{display:flex;gap:6px;align-items:flex-end;height:190px;padding-top:6px;margin-bottom:10px}
 .week .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative;outline:none}
 .week .tip{display:none;position:absolute;bottom:calc(100% - 4px);left:50%;transform:translateX(-50%);width:220px;z-index:20;background:var(--ink);
  color:#fff;border-radius:12px;padding:8px 10px;font-size:.8rem;line-height:1.4;box-shadow:3px 3px 0 var(--pp)}
@@ -115,7 +134,7 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 .week .col:first-child .tip{left:0;transform:none}.week .col:last-child .tip{left:auto;right:0;transform:none}
 .week .bar{width:100%;border:2px solid var(--ink);border-radius:12px 12px 6px 6px;background:var(--lav)}
 .week .today .bar{background:var(--pp)}
-.week .v{font-weight:700;font-size:.9rem;color:var(--ink)}.week .d{font-size:.8rem;color:var(--muted);margin-top:4px;text-align:center}
+.week .col{min-width:0}.week .v{font-weight:700;font-size:.85rem;color:var(--ink)}.week .d{font-size:.75rem;line-height:1.25;color:var(--muted);margin-top:4px;text-align:center}
 .day{border:2px solid var(--ink);border-radius:14px;padding:10px 12px;background:#fff;margin-bottom:8px}
 /* Rings legend, badges, flow */
 .legend{display:flex;flex-direction:column;gap:6px;font-size:.92rem;color:var(--ink)}
@@ -127,8 +146,6 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
  font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:1.05rem;border:2px dashed #a59bc4;color:#a59bc4;background:#fff}
 .badge.on .m{border:2px solid var(--ink);background:var(--pp);color:#fff;box-shadow:3px 3px 0 var(--ink)}
 .badge .n{font-weight:700;color:var(--ink);font-size:.85rem}
-.flow{display:flex;height:44px;border:2px solid var(--ink);border-radius:14px;overflow:hidden;margin:10px 0 6px}
-.flow div{display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem;white-space:nowrap;overflow:hidden}
 /* Impact tiles */
 .tiles{display:grid;grid-template-columns:2fr 1fr 1fr;gap:16px;margin-bottom:6px;height:calc(100% - 6px);box-sizing:border-box}
 .tile{border:2px solid var(--ink);border-radius:22px;box-shadow:5px 5px 0 var(--ink);padding:16px 18px;background:#fff;color:var(--ink)}
@@ -136,6 +153,7 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 .tile .v{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:2.2rem;line-height:1.05}
 .tile.big .v{font-size:4rem}.tile .l{font-weight:600}.tile .s{font-size:.85rem;opacity:.85;margin-top:4px}
 .tile.gold{background:var(--butter)}
+.tiles.flat .tile.big{grid-row:auto}.tiles.flat .tile.big .v{font-size:3rem}
 /* Impact tiles rearrange by the space they have, not the window size */
 .tilewrap{container-type:inline-size;height:100%}
 @container (max-width:820px){.tiles{grid-template-columns:1fr 1fr}.tile.big{grid-column:span 2;grid-row:auto}}
@@ -261,7 +279,7 @@ def greeting(day, period, mood, message, tags, with_mascot=True):
     hour_word = "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"
     face = mascot(mood, 104) if with_mascot else ""
     html(f'<div class="greet popin">{face}<div><div class="hi">{hour_word} · {escape(period or "")}</div>'
-         f'<div class="date">{day:%A %d %B}</div><div class="bubble">{escape(message)}</div></div></div>')
+         f'<div class="date">{day:%A %d %B %Y}</div><div class="bubble">{escape(message)}</div></div></div>')
     if tags:
         chips(tags)
 
@@ -295,13 +313,17 @@ def plate(prepare, expected, lo, hi):
 
 
 def prepare_card(prepare, expected, lo, hi, level):
-    html(f'<div class="prep popin">{plate(prepare, expected, lo, hi)}<div><div class="lab">Prepare today</div>'
-         f'<div class="num">{n(prepare)}</div><div class="sub">meals · enough food on about {level} % of days</div>'
-         f'<div class="pill">Likely to sell {n(round(lo, -1))} – {n(round(hi, -1))}</div>'
-         f'<div class="sub" style="font-size:.8rem;margin-top:4px">8 in 10 days fall in this range</div></div></div>')
+    # The amount to prepare, and how it is built: expected sales plus a safety margin for the chosen chance of enough food
+    margin = prepare - round(expected, -1)
+    key = ('<div class="gkey"><span><i class="kd"></i>prepare</span><span><i class="kt"></i>expected</span>'
+           '<span><i class="kb"></i>likely range</span></div>')
+    html(f'<div class="prep popin"><div>{plate(prepare, expected, lo, hi)}{key}</div><div><div class="lab">Prepare today</div>'
+         f'<div class="num">{n(prepare)}</div><div class="sub">meals</div></div></div>'
+         f'<div class="calc"><span>Expected to sell <b>{n(round(expected, -1))}</b></span><span>{"+" if margin >= 0 else "−"}</span>'
+         f'<span>safety margin <b>{n(abs(margin))}</b></span></div>'
+         f'<div class="sub" style="color:#fff;font-size:.9rem">The margin gives enough food on about {level} % of days. '
+         f'Sales will most likely be between <b>{n(round(lo, -1))}</b> and <b>{n(round(hi, -1))}</b>.</div>')
 
-
-# ---------- Rings, week ahead ----------
 
 def rings(r):
     # Three rings for this week: days with enough food, days with low leftovers, days recorded
@@ -329,11 +351,11 @@ def outlook(frame, today, reasons=None):
     cols = []
     for r in frame.itertuples():
         cls = "col today" if r.Date == today else "col"
-        tag = "today" if r.Date == today else r.Period
+        tag = "today" if r.Date == today else {"Mid-Semester Break": "Mid-sem break", "Semester Break": "Sem break"}.get(r.Period, r.Period)
         lo, hi = insights.likely_range(r.Forecast)
         why = (reasons or {}).get(r.Date)
         tip = (f'<div class="tip" role="tooltip"><b>{r.Date:%A %d %b}</b><br>Expected {n(round(r.Forecast, -1))}<br>'
-               f'Likely {n(round(lo, -1))} – {n(round(hi, -1))} (8 in 10 days)<br>'
+               f'Most likely {n(round(lo, -1))} – {n(round(hi, -1))}<br>'
                + (f"Why: {escape(why)}" if why else "Reasons are on their way...") + "</div>")
         cols.append(f'<div class="{cls}" tabindex="0">{tip}<div class="v">{n(round(r.Forecast, -1))}</div>'
                     f'<div class="bar" style="height:{max(r.Forecast / top, 0.05) * 130:.0f}px"></div>'
@@ -341,9 +363,9 @@ def outlook(frame, today, reasons=None):
     html(f'<div class="week">{"".join(cols)}</div>')
 
 
-# ---------- Impact page visuals ----------
+# ---------- Results page visuals ----------
 
-def tiles(items, animate=True, columns=None):
+def tiles(items, animate=True, columns=None, flat=False):
     # Impact tiles with numbers that count up the first time they are shown; items are dicts with
     # value, decimals, prefix, suffix, label, sub and kind (big, gold or "")
     cells = []
@@ -355,7 +377,7 @@ def tiles(items, animate=True, columns=None):
                      f'<div class="l">{escape(t["label"])}</div>' + (f'<div class="s">{escape(t["sub"])}</div>' if t.get("sub") else "") +
                      f'{mascot_img(t["art"], 110) if t.get("art") else ""}</div>')
     grid = f' style="grid-template-columns:{columns}"' if columns else ""
-    st.html(f'<div class="tilewrap"><div class="tiles"{grid}>{"".join(cells)}</div></div>')
+    st.html(f'<div class="tilewrap"><div class="tiles{" flat" if flat else ""}"{grid}>{"".join(cells)}</div></div>')
     if animate:
         # A hidden helper frame counts the numbers up on the page, unless the viewer prefers less motion
         components.html("""<script>
@@ -372,16 +394,22 @@ setTimeout(run,150);</script>""", height=0)
 LEFTOVER_BINS = [(300, "under 300", MIST), (600, "300–600", LILAC), (900, "600–900", "#8b5cf6"), (math.inf, "over 900", "#4c1d95")]
 
 
-def heatmap(out, closed=()):
-    # Calendar of recorded days: one square per day, Monday to Saturday down, weeks across, coloured by leftovers
+def heatmap(out, closed=(), today=None, end=None, min_weeks=8):
+    # Calendar of the open days from the first recorded week to the end of the period (or today, if later): Monday to
+    # Saturday down, weeks across. Recorded days are coloured by leftovers or marked when food ran out; the next day to
+    # record is outlined and later days are empty squares, so the calendar fills up as days are recorded
     if out.empty:
         return
+    today = pd.Timestamp(today) if today is not None else out["Date"].iloc[-1] + pd.Timedelta(days=1)
     first = out["Date"].iloc[0] - pd.Timedelta(days=out["Date"].iloc[0].dayofweek)
-    weeks = (out["Date"].iloc[-1] - first).days // 7 + 1
-    s, g, left, top = 18, 4, 34, 22
-    svg = [f'<svg width="{left + weeks * (s + g)}" height="{top + 6 * (s + g)}" role="img" aria-label="Leftover calendar">']
+    last = max(out["Date"].iloc[-1], today, pd.Timestamp(end) if end is not None else today)
+    weeks = max((last - first).days // 7 + 1, min_weeks)
+    s, g, left, top = 22, 5, 34, 22
+    width, height = left + weeks * (s + g), top + 6 * (s + g)
+    svg = [f'<svg viewBox="0 0 {width} {height}" style="width:100%;max-width:{int(width * 1.6)}px;height:auto" role="img" '
+           f'aria-label="Leftover calendar">']
     for i, name in [(0, "Mon"), (2, "Wed"), (4, "Fri")]:
-        svg.append(f'<text x="0" y="{top + i * (s + g) + 13}" font-size="11" fill="#4b4266">{name}</text>')
+        svg.append(f'<text x="0" y="{top + i * (s + g) + 15}" font-size="11" fill="#4b4266">{name}</text>')
     month = None
     for w in range(weeks):
         d = first + pd.Timedelta(days=7 * w)
@@ -389,36 +417,36 @@ def heatmap(out, closed=()):
             month = d.month
             svg.append(f'<text x="{left + w * (s + g)}" y="12" font-size="11" fill="#4b4266">{d:%b}</text>')
     closed = {pd.Timestamp(c) for c in closed}
-    for r in out.itertuples():
-        w, dow = (r.Date - first).days // 7, r.Date.dayofweek
-        x, y = left + w * (s + g), top + dow * (s + g)
-        if r.Short > 0:
-            fill, what = CORAL, f"ran short by {n(r.Short)}"
+    recorded = {r.Date: r for r in out.itertuples()}
+    for i in range(weeks * 7):
+        day = first + pd.Timedelta(days=i)
+        if day.dayofweek == 6 or day < out["Date"].iloc[0]:
+            continue
+        x, y = left + (i // 7) * (s + g), top + day.dayofweek * (s + g)
+        box = f'x="{x}" y="{y}" width="{s}" height="{s}" rx="6"'
+        if day in recorded:
+            r = recorded[day]
+            if r.RanOut:
+                fill, what = CORAL, "food ran out"
+            else:
+                fill = next(c for limit, _, c in LEFTOVER_BINS if r.Leftover < limit)
+                what = f"{n(r.Leftover)} left over"
+            svg.append(f'<rect {box} fill="{fill}" stroke="#1e1033" stroke-width="1.5"><title>{day:%a %d %b}: {what}</title></rect>')
+        elif day in closed:
+            svg.append(f'<rect {box} fill="none" stroke="#a59bc4" stroke-dasharray="3 2"><title>{day:%a %d %b}: closed</title></rect>')
+        elif day == today:
+            svg.append(f'<rect {box} fill="#fff" stroke="{PURPLE}" stroke-width="2.5"><title>{day:%a %d %b}: next day to record'
+                       f'</title></rect>')
         else:
-            fill = next(c for limit, _, c in LEFTOVER_BINS if r.Leftover < limit)
-            what = f"{n(r.Leftover)} left over"
-        svg.append(f'<rect x="{x}" y="{y}" width="{s}" height="{s}" rx="5" fill="{fill}" stroke="#1e1033" stroke-width="1.5">'
-                   f'<title>{r.Date:%a %d %b}: {what}</title></rect>')
-    for c in closed:
-        if first <= c <= out["Date"].iloc[-1] and c.dayofweek < 6:
-            x, y = left + (c - first).days // 7 * (s + g), top + c.dayofweek * (s + g)
-            svg.append(f'<rect x="{x + 1}" y="{y + 1}" width="{s - 2}" height="{s - 2}" rx="5" fill="none" stroke="#a59bc4" '
-                       f'stroke-dasharray="3 2"><title>{c:%a %d %b}: closed</title></rect>')
+            svg.append(f'<rect {box} fill="#f6f3ff" stroke="#ddd6fe" stroke-width="1.5"><title>{day:%a %d %b}: not recorded yet'
+                       f'</title></rect>')
     svg.append("</svg>")
-    key = "".join(f'<span style="margin-right:12px"><span class="dot" style="background:{c}"></span>{lab}</span>' for _, lab, c in LEFTOVER_BINS)
-    key += f'<span><span class="dot" style="background:{CORAL}"></span>ran short</span>'
-    html(f'<div style="overflow-x:auto">{"".join(svg)}</div><div class="endnote" style="font-size:.82rem;color:#4b4266;margin-top:8px">Leftovers: {key}</div>')
-
-
-def flow(imp):
-    # Where the food went: prepared split into eaten and left over
-    eaten, left = imp["eaten"], imp["leftover"]
-    total = max(eaten + left, 1)
-    html(f'<div class="display" style="font-size:2.2rem;font-weight:800">{n(imp["prepared"])}</div><div>meals prepared</div>'
-         f'<div class="flow"><div style="width:{100 * eaten / total:.1f}%;background:{PURPLE};color:#fff">{n(eaten)} eaten</div>'
-         f'<div style="width:{max(100 * left / total, 4):.1f}%;background:{CORAL}"></div></div>'
-         f'<div class="endnote" style="font-size:.9rem">{n(left)} left over ({100 * left / total:.1f} % of what was prepared). '
-         f'Plus {n(imp["short"])} meals short on the days food ran out.</div>')
+    dot = '<span style="margin-right:12px"><span class="dot" style="background:{};border-color:{}"></span>{}</span>'
+    key = "".join(dot.format(c, INK, lab) for _, lab, c in LEFTOVER_BINS)
+    key += dot.format(CORAL, INK, "food ran out") + dot.format("#fff", PURPLE, "next day to record")
+    key += dot.format("#f6f3ff", LAVENDER, "not recorded yet")
+    html(f'<div style="overflow-x:auto">{"".join(svg)}</div><div class="endnote" style="font-size:.82rem;color:#4b4266;margin-top:8px">'
+         f'Leftovers: {key}</div>')
 
 
 def badge_grid(items):
@@ -520,31 +548,6 @@ def contribution_chart(contrib, cond, names, title):
         color=alt.Color("Effect:N", scale=alt.Scale(domain=["Raises the number", "Lowers the number"], range=[BLUE, ORANGE]),
                         legend=alt.Legend(orient="bottom", title=None)),
         tooltip=["Factor", alt.Tooltip("Meals:Q", format="+,.0f")]).properties(title=title, height=bar_height(len(data)))
-
-
-def build_up(base, contrib, total, names):
-    # Waterfall: a typical day, then each factor adding or taking away meals, ending at the forecast
-    c = contrib.drop(["Weekend_Status", "Day_of_Week"], errors="ignore")
-    c["Day of the week"] = contrib.get("Weekend_Status", 0.0) + contrib.get("Day_of_Week", 0.0)
-    c = c.rename(index=names)
-    big = c[c.abs() >= 100].reindex(c[c.abs() >= 100].abs().sort_values(ascending=False).index)
-    if (c.abs() < 100).any():
-        big["Others"] = c[c.abs() < 100].sum()
-    rows, run = [{"Step": "Typical day", "Start": 0, "End": base, "Kind": "Total", "Label": n(base)}], base
-    for k, v in big.items():
-        rows.append({"Step": k, "Start": run, "End": run + v, "Kind": "Raises" if v >= 0 else "Lowers", "Label": f"{v:+,.0f}"})
-        run += v
-    rows.append({"Step": "Forecast", "Start": 0, "End": total, "Kind": "Total", "Label": n(total)})
-    data = pd.DataFrame(rows)
-    order = list(data["Step"])
-    colour = alt.Color("Kind:N", scale=alt.Scale(domain=["Total", "Raises", "Lowers"], range=[INK, PURPLE, ORANGE]), legend=None)
-    bars = alt.Chart(data).mark_bar(cornerRadius=6, stroke=INK, strokeWidth=1.5).encode(
-        x=alt.X("Step:N", sort=order, title=None, axis=alt.Axis(labelAngle=-25, labelLimit=140, labelOverlap=False)),
-        y=alt.Y("Start:Q", title="Meals"), y2="End:Q", color=colour,
-        tooltip=[alt.Tooltip("Step:N", title="Step"), alt.Tooltip("Label:N", title="Meals")])
-    text = alt.Chart(data).mark_text(dy=-8, fontWeight="bold", color=INK).encode(
-        x=alt.X("Step:N", sort=order), y=alt.Y("max(End):Q"), text="Label:N")
-    return alt.layer(bars, text).properties(height=280)
 
 
 def sold_vs_forecast(frame, extra=None, domain=None):

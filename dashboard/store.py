@@ -10,7 +10,7 @@ DATA = Path(__file__).resolve().parent / "data"
 LOG = Path(os.environ.get("DASHBOARD_LOG", DATA / "daily_log.csv"))
 CLOSED = Path(os.environ.get("DASHBOARD_CLOSED", DATA / "closed_days.csv"))
 GUESSES = Path(os.environ.get("DASHBOARD_GUESSES", DATA / "guesses.csv"))
-COLUMNS = ["Date", "Period", "Forecast", "Plan", "Adjustment (%)", "Note", "Prepared", "Sold"]
+COLUMNS = ["Date", "Period", "Forecast", "Plan", "Adjustment (%)", "Note", "Prepared", "Sold", "Ran out"]
 MAX_MEALS = 50_000      # entries above this are refused as typing mistakes
 
 
@@ -24,6 +24,8 @@ def load():
     log["Note"] = log["Note"].fillna("").astype(str)
     log["Prepared"] = pd.to_numeric(log["Prepared"], errors="coerce")
     log["Adjustment (%)"] = log["Adjustment (%)"].fillna(0).astype(int)
+    log["Ran out"] = (log["Ran out"] if "Ran out" in log else False)
+    log["Ran out"] = log["Ran out"].astype(str).str.lower().isin(["true", "1", "yes"])
     return log.sort_values("Date").reset_index(drop=True)
 
 
@@ -40,8 +42,9 @@ def sales():
     return pd.concat([before, pd.Series(log["Sold"].astype(float).values, index=pd.DatetimeIndex(log["Date"]))])
 
 
-def check(sold, prepared):
-    # Problems with an entry, in plain words (empty if it can be saved)
+def check(sold, prepared, plan=None):
+    # Problems with an entry, in plain words (empty if it can be saved). Meals sold cannot be more than meals prepared;
+    # when meals prepared is left empty the plan counts as prepared
     problems = []
     if sold is None or pd.isna(sold):
         problems.append("Enter the number of meals sold.")
@@ -49,20 +52,25 @@ def check(sold, prepared):
         problems.append(f"Meals sold must be a whole number from 0 to {MAX_MEALS:,}.")
     if prepared is not None and not pd.isna(prepared) and (not float(prepared).is_integer() or not 0 <= prepared <= MAX_MEALS):
         problems.append(f"Meals prepared must be a whole number from 0 to {MAX_MEALS:,}.")
+    if not problems and sold is not None:
+        if prepared is not None and not pd.isna(prepared) and sold > prepared:
+            problems.append("Meals sold can't be more than meals prepared. Check both numbers.")
+        elif (prepared is None or pd.isna(prepared)) and plan is not None and sold > plan:
+            problems.append(f"Meals sold is more than the plan ({int(plan):,}). Enter how many meals were actually prepared.")
     return problems
 
 
-def save(day, sold, prepared, forecast, plan, adjustment=0, note="", period=None):
+def save(day, sold, prepared, forecast, plan, adjustment=0, note="", period=None, ran_out=False):
     # Record the current day; other days cannot be recorded, so none are skipped or entered twice
     day = pd.Timestamp(day)
     if day != current_day():
         raise ValueError(f"Only {current_day():%A %d %B %Y} can be recorded now.")
-    problems = check(sold, prepared)
+    problems = check(sold, prepared, plan)
     if problems:
         raise ValueError(" ".join(problems))
     row = {"Date": day, "Period": period or model.period_of(day), "Forecast": round(forecast, 1), "Plan": int(plan),
            "Adjustment (%)": int(adjustment), "Note": note, "Prepared": None if prepared is None else int(prepared),
-           "Sold": int(sold)}
+           "Sold": int(sold), "Ran out": bool(ran_out)}
     log = load()
     _write(pd.DataFrame([row], columns=COLUMNS) if log.empty else pd.concat([log, pd.DataFrame([row])], ignore_index=True), LOG)
 
@@ -76,11 +84,11 @@ def set_note(day, note):
 
 def correct(day, sold, prepared):
     # Correct the meals sold or prepared of a recorded day; the note keeps the old values
-    problems = check(sold, prepared)
-    if problems:
-        raise ValueError(" ".join(problems))
     log = load()
     i = log.index[log["Date"] == pd.Timestamp(day)][0]
+    problems = check(sold, prepared, log.at[i, "Plan"])
+    if problems:
+        raise ValueError(" ".join(problems))
     old_sold, old_prep = log.at[i, "Sold"], log.at[i, "Prepared"]
     changes = []
     if int(sold) != old_sold:
@@ -93,6 +101,13 @@ def correct(day, sold, prepared):
     log.at[i, "Sold"], log.at[i, "Prepared"] = int(sold), new_prep
     note = log.at[i, "Note"]
     log.at[i, "Note"] = "; ".join([n for n in [note, ", ".join(changes)] if n])
+    _write(log, LOG)
+
+
+def set_ran_out(day, ran_out):
+    # Mark whether food ran out before closing on a recorded day
+    log = load()
+    log.loc[log["Date"] == pd.Timestamp(day), "Ran out"] = bool(ran_out)
     _write(log, LOG)
 
 
@@ -175,7 +190,7 @@ def reset():
 # ---------- Adding days from a file ----------
 
 UPLOAD_NAMES = {"date": "Date", "sold": "Sold", "meals sold": "Sold", "prepared": "Prepared", "meals prepared": "Prepared",
-                "note": "Note", "period": "Period", "academic period": "Period"}
+                "note": "Note", "period": "Period", "academic period": "Period", "ran out": "Ran out", "sold out": "Ran out"}
 UPLOAD_MAX = 400
 
 
@@ -194,7 +209,7 @@ def read_upload(file):
         raise ValueError("The file has no days in it.")
     if len(raw) > UPLOAD_MAX:
         raise ValueError(f"The file has {len(raw)} days; add at most {UPLOAD_MAX} at a time.")
-    for c in ("Prepared", "Note", "Period"):
+    for c in ("Prepared", "Note", "Period", "Ran out"):
         if c not in raw:
             raw[c] = ""
     problems, rows = [], []
@@ -223,7 +238,8 @@ def read_upload(file):
         problems += [f"Row {i}: {p}" for p in check(None if pd.isna(sold) else sold, prepared if prepared is None or not pd.isna(prepared) else -1)]
         rows.append({"Date": day, "Sold": None if pd.isna(sold) else int(sold),
                      "Prepared": None if prepared is None or pd.isna(prepared) else int(prepared),
-                     "Note": r.Note.strip(), "Period": period})
+                     "Note": r.Note.strip(), "Period": period,
+                     "Ran out": str(r[list(raw.columns).index("Ran out") + 1]).strip().lower() in ("true", "1", "yes", "y")})
         expected = model.next_operating_day(day, closed)
     if problems:
         raise ValueError(" ".join(problems[:5]) + (f" (and {len(problems) - 5} more)" if len(problems) > 5 else ""))
@@ -233,4 +249,4 @@ def read_upload(file):
 def upload_template():
     # Example file with the expected columns, starting at the current day
     day = current_day()
-    return f"Date,Sold,Prepared,Note\n{day:%Y-%m-%d},6500,7000,\n"
+    return f"Date,Sold,Prepared,Ran out,Note\n{day:%Y-%m-%d},6500,7000,no,\n"
