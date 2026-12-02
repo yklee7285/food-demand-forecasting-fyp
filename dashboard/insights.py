@@ -89,7 +89,10 @@ REASONS = ["Exam week", "Campus event", "Heavy rain", "Event near campus", "Othe
 
 def past_effect(log, reason):
     # How sales compared with the forecast on earlier days with the same reason: (days, average % difference)
-    same = log[(log["Note"].str.split(";").str[0].str.strip().str.lower() == reason.strip().lower()) & (log["Adjustment (%)"] != 0)]
+    # Days tagged with the same reason, whether or not the plan was adjusted, leaving out days food ran out (sales then
+    # understate demand)
+    ran_out = log["Ran out"].astype(bool) if "Ran out" in log else False
+    same = log[(log["Note"].fillna("").str.split(";").str[0].str.strip().str.lower() == reason.strip().lower()) & ~ran_out]
     if len(same) < 2:
         return len(same), None
     return len(same), float(((same["Sold"] / same["Forecast"]) - 1).mean() * 100)
@@ -191,8 +194,8 @@ def alerts(out, level=DEFAULT_LEVEL):
             found.append(("explained", f"Explained: {r['Date']:%a %d %b}", f"{what} Note: {r['Note']}"))
         else:
             found.append(("warning", f"Unusual day: {r['Date']:%a %d %b}",
-                          f"{what} That is far outside the expected range. Add a note in the Recorded days table below "
-                          f"if you know why (for example an event), or correct the number if it was typed wrongly."))
+                          f"{what} That is far outside the expected range. Open the day (click it in the chart or "
+                          f"calendar) and add a note if you know why (for example an event), or correct the number if it was typed wrongly."))
     ordinary = out[out["Counted"]]
     last7 = out[out["Plain"]].tail(SHORT_DAYS)
     k = short_limit(level)
@@ -200,7 +203,7 @@ def alerts(out, level=DEFAULT_LEVEL):
         found.append(("warning", "Food keeps running out",
                       f"Food ran out on {last7['RanOut'].sum()} of the last {SHORT_DAYS} days without a special-day change "
                       f"or note, more than "
-                      f"expected. Consider raising 'Chance of having enough food' on the Today's plan page."))
+                      f"expected. Consider raising the manager setting (chance of enough food) on Today's plan."))
     window = ordinary.tail(ALERT_DAYS)
     if len(window) >= ALERT_MIN:
         size_limit, lean_limit = window_limits()

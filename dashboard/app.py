@@ -12,7 +12,8 @@ import store  # noqa: E402
 import ui  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-st.set_page_config(page_title="PlatePlan", page_icon=str(HERE / "assets" / "icon.svg"), layout="wide")
+st.set_page_config(page_title="PlatePlan", page_icon=str(HERE / "assets" / "icon.svg"), layout="wide",
+                   initial_sidebar_state="collapsed")
 ui.style()
 st.logo(str(HERE / "assets" / "logo.svg"), icon_image=str(HERE / "assets" / "icon.svg"), size="large")
 
@@ -30,11 +31,10 @@ with st.sidebar:
     alerts = [a for a in insights.alerts(insights.outcomes(log), st.session_state.get("level", 80) / 100) if a[0] == "warning"]
     last = f"{log['Date'].iloc[-1]:%a %d %b %Y}" if not log.empty else "nothing yet"
     learned = pd.Timestamp(model.meta()["train_dates"][1])
-    st.caption(f"**Last recorded:** {last}  \n**Forecasts learned from sales up to:** {learned:%d %b %Y}")
+    st.caption(f"**Last recorded:** {last}  \nPatterns learned from sales up to {learned:%d %b %Y}; days recorded since then "
+               "are used as recent sales.")
     if alerts:
         st.warning(f"{len(alerts)} alert{'s' if len(alerts) > 1 else ''} on the Results & records page.")
     st.info("Demo data: the sales are synthetic, generated for this project.")
-    st.toggle("Demo mode", key="demo", help="Shows a button on the Today's plan page that fills in the recorded sales, "
-              "for stepping through days quickly in a presentation.")
 
 nav.run()

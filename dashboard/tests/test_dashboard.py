@@ -17,11 +17,9 @@ def fresh_log(tmp_path, monkeypatch):
     # Every test starts with an empty daily log in a temporary folder
     monkeypatch.setenv("DASHBOARD_LOG", str(tmp_path / "log.csv"))
     monkeypatch.setenv("DASHBOARD_CLOSED", str(tmp_path / "closed.csv"))
-    monkeypatch.setenv("DASHBOARD_GUESSES", str(tmp_path / "guesses.csv"))
     import store
     monkeypatch.setattr(store, "LOG", tmp_path / "log.csv")
     monkeypatch.setattr(store, "CLOSED", tmp_path / "closed.csv")
-    monkeypatch.setattr(store, "GUESSES", tmp_path / "guesses.csv")
     yield
 
 
@@ -291,7 +289,7 @@ def test_record_through_the_page():
     at = app_test()
     at.run()
     assert not [b for b in at.button if b.key == "demo_fill"]          # hidden unless demo mode is on
-    at.toggle(key="demo").set_value(True).run()
+    at.toggle(key="demo_toggle").set_value(True).run()
     at.button(key="demo_fill").click().run()
     assert at.checkbox(key="same_2026-08-07").value
     at.button(key="save_day").click().run()
@@ -299,7 +297,7 @@ def test_record_through_the_page():
     assert store.current_day() == pd.Timestamp("2026-08-08")
     row = store.load().iloc[0]
     assert row["Sold"] <= row["Plan"] and bool(row["Ran out"]) == (row["Sold"] == row["Plan"])
-    at.button(key="undo").click().run()
+    at.button(key="undo").click().run()                             # confirmed inside the undo pop-up
     assert store.load().empty
 
 
@@ -315,7 +313,7 @@ def test_impact_measures():
     assert len(out) == len(model.csv("test_predictions")) and events
 
 
-def test_streak_rings_and_mood():
+def test_streak_and_mood():
     out = insights.outcomes(pd.DataFrame())
     assert play.mood(out)[0] == "hello"
     record_recorded_days(6)
@@ -325,41 +323,15 @@ def test_streak_rings_and_mood():
         if ran_out:
             break
         expected += 1
-    assert play.streak(out) == expected
-    r = play.rings(out)
-    assert r["recorded"] <= r["open_days"] <= 6 and r["enough"] <= r["recorded"]
+    assert play.streak(out) == expected <= play.best_streak(out) <= len(out)
     assert play.mood(out)[0] in {"happy", "okay", "worried"}
 
 
-def test_guesses_and_beat_the_forecast():
-    day = store.current_day()
-    store.save_guess(day, 6000)
-    store.save_guess(day, 6500)                               # a second guess replaces the first
-    assert store.guesses()["Guess"].tolist() == [6500]
-    for bad in (-1, 50_001, 12.5):
-        with pytest.raises(ValueError):
-            store.save_guess(day, bad)
-    record_recorded_days(1)
-    out = insights.outcomes(store.load())
-    res = play.beat(out, store.guesses())
-    sold, exp = out["Sold"].iloc[0], out["Expected"].iloc[0]
-    want = "Team" if abs(6500 - sold) < abs(exp - sold) else "Forecast" if abs(6500 - sold) > abs(exp - sold) else "Tie"
-    assert res["Winner"].tolist() == [want]
-    assert sum(play.beat_score(res).values()) == 1
-
-
-def test_badges_and_week_review():
-    record_recorded_days(6)
-    out = insights.outcomes(store.load())
-    found = play.badges(out)
-    assert [b["name"] for b in found] == ["Low-waste five", "Zero-shortage week", "Big saver", "Detective"]
-    assert found[0]["earned"] == (play.low_waste(out).sum() >= 5)
-    monday = out["Date"].iloc[0] - pd.Timedelta(days=out["Date"].iloc[0].dayofweek)
-    rev = play.week_review(out, pd.DataFrame(columns=["Date", "Winner"]), monday)
-    week = out[(out["Date"] >= monday) & (out["Date"] < monday + pd.Timedelta(days=7))]
-    assert rev["sold"] == week["Sold"].sum() and rev["days"] == len(week)
-    import ui
-    assert ui.review_svg(rev).startswith("<svg")
+def test_tradeoff_between_settings():
+    # A higher chance of enough food means food runs out on fewer days but more is left over
+    t = play.tradeoff()
+    assert t["Days food ran out"].is_monotonic_decreasing and t["Meals left over"].is_monotonic_increasing
+    assert t.loc[t["Setting"] == 80, "Days food ran out"].item() == 126 - int(insights.backtest(0.8).iloc[0]["Days with enough food"])
 
 
 def test_new_pages_work():
@@ -369,14 +341,12 @@ def test_new_pages_work():
     at.slider(key="level_pick").set_value(90).run()                     # the safety-margin choice is on the plan card
     assert not at.exception and at.session_state["level"] == 90
     at.switch_page("views/records.py").run()
-    at.number_input(key=f"guess_{store.current_day().date()}").set_value(7000).run()
-    at.button(key="save_guess").click().run()
-    assert not at.exception and store.guesses()["Guess"].tolist() == [7000]
-    at.switch_page("views/replay.py").run()
-    at.slider(key="replay_i").set_value(40).run()
     assert not at.exception
-    at.switch_page("views/records.py").run()
-    at.button(key="open_review").click().run()
+    at.segmented_control(key="days_view").set_value("Leftover calendar").run()
+    at.segmented_control(key="period").set_value("Week").run()
+    assert not at.exception
+    at.switch_page("views/replay.py").run()
+    at.select_slider(key="replay_i").set_value(40).run()
     assert not at.exception
     at.switch_page("views/what_if.py").run()
     for name in ("break", "price", "quiet", "busy"):
@@ -404,13 +374,14 @@ def test_upload_checks_then_adds_days():
     assert not at.exception
 
 
-def test_recent_numbers_and_week_reasons():
-    assert play.recent(insights.outcomes(pd.DataFrame()))["miss"] is None
-    record_recorded_days(10)
-    out = insights.outcomes(store.load())
-    r = play.recent(out)
-    ordinary = out[out["Counted"]].tail(14)
-    assert r["miss"] == pytest.approx((ordinary["Sold"] - ordinary["Expected"]).abs().mean())
+def test_tags_teach_the_special_day_suggestion_and_week_reasons():
+    # Days tagged with a reason, adjusted or not, feed the suggestion; days food ran out are left out
+    record_recorded_days(3)
+    for d in store.load()["Date"]:
+        store.set_note(d, "Exam week")
+    store.set_ran_out(store.load()["Date"].iloc[0], True)
+    count, effect = insights.past_effect(store.load(), "Exam week")
+    assert count == 2 and effect is not None
     day, sales = store.current_day(), store.sales()
     week = model.week_ahead(day, sales, 6)
     conds = play.week_conditions(week, sales)

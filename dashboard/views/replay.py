@@ -1,6 +1,7 @@
 """Replay: the result over all past days, then the days played back one by one as if the canteen had followed the plan."""
 import streamlit as st
 
+import insights
 import play
 import ui
 
@@ -23,7 +24,6 @@ out, events = load(level / 100)
 last = len(out) - 1
 months = round((out["Date"].iloc[-1] - out["Date"].iloc[0]).days / 30.4)
 ss = st.session_state
-ss.setdefault("replay_i", 0)
 ss.setdefault("playing", False)
 
 ui.header("Replay of past days", f"{months} months in about a minute",
@@ -48,10 +48,22 @@ with st.container(key="card_overall"):
                "sub": "food ran out on the other days"}],
              animate=not ss.get("tiles_seen"), columns="1.5fr 1fr 1fr 1fr", flat=True)
     ss["tiles_seen"] = True
+    # Cooking exactly the forecast, with no safety margin, as a second comparison
+    bt = insights.backtest(level / 100)
+    plan, plain = bt.iloc[0], bt.iloc[1]
+    st.markdown(f"Compared with cooking exactly the forecast (no safety margin), the plan leaves "
+                f"{ui.n(plan['Leftover meals'] - plain['Leftover meals'])} more meals over ({ui.n(plan['Leftover meals'])} "
+                f"instead of {ui.n(plain['Leftover meals'])}), but food runs out on "
+                f"{int(len(out) - plan['Days with enough food'])} days instead of {int(len(out) - plain['Days with enough food'])}. "
+                "The safety margin trades extra leftovers for far fewer days without enough food.")
     st.caption("Simulated on the made-up sales used for this demonstration, where every customer is counted even on days "
                "food ran out. Less food waste supports UN Sustainable Development Goal 12.3 (halve food waste by 2030).")
 
 st.markdown("### Day by day")
+
+
+# Opens on the last day, so the full picture shows before playing from the start
+ss.setdefault("replay_i", last)
 
 
 def toggle():
@@ -65,7 +77,8 @@ def restart():
 
 
 with st.container(horizontal=True, gap="medium", vertical_alignment="center"):
-    st.button("Pause" if ss.playing else "Play", key="replay_play", type="primary", on_click=toggle,
+    st.button("Pause" if ss.playing else "Play from the start" if ss.replay_i >= last else "Play", key="replay_play",
+              type="primary", on_click=toggle,
               icon=":material/pause:" if ss.playing else ":material/play_arrow:")
     st.button("Restart", key="replay_restart", on_click=restart, icon=":material/replay:")
     speed = st.segmented_control("Speed", list(SPEEDS), default="2 days a second", key="replay_speed",
@@ -82,7 +95,8 @@ def stage():
             st.rerun()
         ss.replay_i = min(ss.replay_i + step, last)
     i = ss.replay_i
-    st.slider("Day", 0, last, key="replay_i", label_visibility="collapsed")
+    st.select_slider("Day", options=list(range(last + 1)), key="replay_i", label_visibility="collapsed",
+                     format_func=lambda j: f"{out['Date'].iloc[j]:%a %d %b}")
     now = out.iloc[: i + 1]
     r = now.iloc[-1]
     mood, message = play.mood(now, next_plan="The next day's plan")

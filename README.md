@@ -1,4 +1,4 @@
-# Food Waste Forecasting System for Campus Canteens
+# Food Demand Forecasting System
 
 Final-year project that forecasts food demand and food waste so that canteens can prepare closer to what is actually needed and waste less food.
 
@@ -24,7 +24,7 @@ Models used: Random Forest, XGBoost, SVR, LSTM and two stacking ensembles.
 
 ## Dashboard
 
-`dashboard/` contains PlatePlan, a Streamlit dashboard for canteen staff. Each day it shows how many meals to prepare and why; at the end of the day staff record the meals sold, and the next forecast uses them. It also shows the food and money saved, tracks leftovers, flags unusual days, prints a kitchen prep sheet, has a kitchen display, streaks and badges, a what-if tool, a replay of past days and a performance page. It uses the stacking ensemble (Random Forest, XGBoost and SVR) trained in `notebooks/synthetic_canteen/canteen_methodology_improved.ipynb`.
+`dashboard/` contains PlatePlan, a Streamlit dashboard for canteen staff. Each day it shows how many meals to prepare and why; at the end of the day staff record the meals sold, and the next forecast uses them. It also shows the food and money saved, tracks leftovers, flags unusual days, prints a kitchen prep sheet, has a kitchen display, a streak of days with enough food, a what-if tool, a replay of past days and a performance page. It uses the stacking ensemble (Random Forest, XGBoost and SVR) trained in `notebooks/synthetic_canteen/canteen_methodology_improved.ipynb`.
 
 On Windows, double-click `run_dashboard.bat` (needs Python 3.13). Or run:
 

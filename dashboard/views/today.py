@@ -7,50 +7,44 @@ import play
 import store
 import ui
 
+
+def steps():
+    # The three steps of a day with PlatePlan
+    ui.html('''<div class="steps">
+<div class="step"><div class="k">1</div><div><b>Check the plan:</b> how many meals to prepare, and why.</div></div>
+<div class="step"><div class="k">2</div><div><b>Cook to the plan.</b> Adjust it for special days; print the prep sheet.</div></div>
+<div class="step"><div class="k">3</div><div><b>Record the sales</b> at the end of the day. The next plan uses them.</div></div>
+</div>''')
+
+
 day = store.current_day()
 raw_log = store.load()
 log = insights.outcomes(raw_log)
 closed = store.closed_days()
 period = model.period_of(day)
 
-# ---------- Greeting ----------
+# ---------- Day and tools ----------
 with st.container(key="card_greet"):
-    message = (f"Here is the plan for {day:%A}. Record the meals sold at the end of the day and the next plan will use them."
-               if not log.empty else "Hello! Here is how many meals to prepare today. Record the meals sold tonight.")
-    face, words = st.columns([1, 7], vertical_alignment="center")
-    face.markdown(ui.mascot("hello", 110), unsafe_allow_html=True)
+    face, words, tools = st.columns([1, 6, 5], vertical_alignment="center")
+    face.markdown(ui.mascot("hello", 64), unsafe_allow_html=True)
     with words:
-        ui.greeting(day, period or "", "hello", message, [("Demo: a day from the sample data (Aug–Dec 2026), not today's date", "")],
-                    with_mascot=False)
-        if period is None:
-            period = st.selectbox("This day is after the saved calendar. Which academic period is it?", model.PERIODS,
-                                  key=f"period_{day.date()}")
-        with st.container(horizontal=True, gap="medium", vertical_alignment="center"):
-            st.page_link("views/kitchen.py", label="Kitchen mode", icon=":material/tv:",
-                         help="A full-screen view with very large numbers, for a screen in the kitchen.")
-            print_slot = st.empty()
-            if st.session_state.get("hide_intro"):
-                st.button("How it works", key="show_intro", icon=":material/help:",
-                          on_click=lambda: st.session_state.update(hide_intro=False))
-
-# ---------- How it works ----------
-if not st.session_state.get("hide_intro"):
-    with st.container(key="card_intro"):
-        h1, h2 = st.columns([4, 1], vertical_alignment="center")
-        h1.markdown("#### How PlatePlan works")
-        h2.button("Got it, hide this", key="hide_intro_btn", on_click=lambda: st.session_state.update(hide_intro=True))
-        ui.html('''<div class="steps">
-<div class="step"><div class="k">1</div><div><b>Check the plan</b> below: how many meals to prepare, and why.</div></div>
-<div class="step"><div class="k">2</div><div><b>Cook to the plan.</b> Adjust it for special days; print the prep sheet.</div></div>
-<div class="step"><div class="k">3</div><div><b>Record the sales</b> at the end of the day. The next plan uses them.</div></div>
-</div>''')
-        st.caption(f"Demo with sample sales (Aug–Dec 2026): the date shown is the next day without recorded sales "
-                   f"({day:%a %d %b %Y}), not the real date. Recording a day moves on to the next.")
-
-if not log.empty:
-    last = log.iloc[-1]
-    kind = "warning" if last["Unusual"] and not last["Explained"] else "ok"
-    ui.notice(kind, f"Last recorded, {last['Date']:%a %d %b}:", insights.compare(last))
+        ui.greeting(day, period or "", "hello", "", [], with_mascot=False)
+    with tools, st.container(horizontal=True, gap="small", horizontal_alignment="right", vertical_alignment="center"):
+        st.page_link("views/kitchen.py", label="Kitchen mode", icon=":material/tv:",
+                     help="A full-screen view with very large numbers, for a screen in the kitchen.")
+        print_slot = st.empty()
+        with st.popover("How it works", icon=":material/help:"):
+            steps()
+    if period is None:
+        period = st.selectbox("This day is after the saved calendar. Which academic period is it?", model.PERIODS,
+                              key=f"period_{day.date()}")
+    d1, d2 = st.columns([4, 1], vertical_alignment="center")
+    d1.caption(f"Demo with sample sales (Aug–Dec 2026): {day:%a %d %b} is the next day without recorded sales, not the real "
+               "date.")
+    d2.toggle("Demo mode", value=st.session_state.get("demo", False), key="demo_toggle",
+              on_change=lambda: st.session_state.update(demo=st.session_state["demo_toggle"]),
+              help="Shows a button in the end-of-day card that fills in the recorded sales, for stepping through days "
+                   "quickly in a presentation.")
 
 sales = store.sales()
 cond = model.conditions(day, sales, period=period)
@@ -92,12 +86,17 @@ with left, st.container(key="hero_prepare"):
         if buttons.button("Remove adjustment", key="clear_adj", disabled=not adjustment):
             st.session_state.pop(adj_key, None)
             st.rerun()
-    # The chance of enough food sets the safety margin; kept across pages in session state
-    with st.container(key="card_level"):
-        level = st.slider("Chance of having enough food (manager setting)", 50, 95,
-                          st.session_state.get("level", int(insights.DEFAULT_LEVEL * 100)), 5, format="%d%%", key="level_pick",
-                          help="Usually set by the manager. Higher means a bigger safety margin: fewer days running short, but more "
-                               "leftovers.")
+    # The chance of enough food sets the safety margin; a manager setting, kept across pages in session state
+    current = st.session_state.get("level", int(insights.DEFAULT_LEVEL * 100))
+    with st.popover(f"Manager setting: {current} % chance of enough food", icon=":material/tune:"):
+        level = st.slider("Chance of having enough food", 50, 95, current, 5, format="%d%%", key="level_pick",
+                          help="Higher means a bigger safety margin: food runs out on fewer days, but more is left over.")
+        st.markdown("**What does this change?** Each point is one setting, tried on the 126 past days.")
+        ui.chart(ui.tradeoff_chart(play.tradeoff(), level), 230)
+        st.caption("Moving right, food runs out on more days; moving up, more meals are left over.")
+    if level != current:
+        st.session_state["level"] = level
+        st.rerun()
     st.session_state["level"] = level
     prepare = insights.plan(fc, level / 100, adjustment)
     with card_slot.container():
@@ -109,20 +108,36 @@ why = insights.reason(fc, base, contrib, cond)
 with right, st.container(key="card_why"):
     st.markdown("#### Why this number?")
     ui.chips(play.reason_chips(contrib, cond))
-    st.markdown(why)
+    st.markdown(why.split(", mainly because")[0].rstrip(".") + ".")
 with right, st.container(key="card_week"):
     st.markdown("#### Week ahead")
     week_slot = st.empty()
     today_why = {day: play.reason_text(contrib, cond)}
     with week_slot.container():
         ui.outlook(outlook, day, today_why)
-    st.caption("Expected meals for the next open days. Point at a day for the range its sales will most likely fall in, and the reasons. A rough guide: later "
-               "days use these forecasts in place of sales not yet recorded. Closed days are skipped.")
+    st.caption("Point at or tap a day for its likely range and reasons. Later days are a rough guide.")
 
 sheet = insights.prep_sheet(day, cond["Academic_Period"], prepare, expected, lo, hi, why, level / 100, adjustment, note,
                             outlook.iloc[1:])
 print_slot.download_button("Download prep sheet to print", sheet, file_name=f"prep_sheet_{day:%Y-%m-%d}.html", mime="text/html",
                            help="Downloads a page for the kitchen. Open it and press Ctrl+P to print.")
+
+# ---------- First visit: the three steps ----------
+if not st.session_state.get("hide_intro"):
+    with st.container(key="card_intro"):
+        h1, h2 = st.columns([4, 1], vertical_alignment="center")
+        h1.markdown("#### How PlatePlan works")
+        h2.button("Got it, hide this", key="hide_intro_btn", on_click=lambda: st.session_state.update(hide_intro=True))
+        steps()
+
+# ---------- Last recorded day and the streak ----------
+if not log.empty:
+    last = log.iloc[-1]
+    kind = "warning" if last["Unusual"] and not last["Explained"] else "explained" if last["RanOut"] else "ok"
+    ui.notice(kind, f"Last recorded, {last['Date']:%a %d %b}:", insights.compare(last))
+    run = play.streak(log)
+    if run >= 2:
+        ui.chips([(f"{run} days in a row with enough food", "gold")])
 
 with st.container(key="card_record"):
     st.markdown("#### End of day: record today's sales")
@@ -143,13 +158,20 @@ with st.container(key="card_record"):
                                value=None, step=1, key=prep_key, placeholder=f"For example {ui.n(prepare)}", disabled=same)
     if f2.checkbox(f"We prepared the planned amount ({ui.n(prepare)})", key=same_key):
         prepared = prepare
+    # Quick tags for anything unusual; tagged days count as explained and teach the special-day suggestion
+    tags = st.pills("Anything special today? (optional)", insights.REASONS, selection_mode="multi", key=f"tags_{day.date()}",
+                    default=[note] if adjustment and note in insights.REASONS else None)
+    details = st.text_input("Details", key=f"details_{day.date()}", placeholder="For example: sports day at the main hall",
+                            label_visibility="collapsed") if "Other" in tags else ""
+    day_note = "; ".join([t for t in tags if t != "Other"] + ([details.strip()] if details.strip() else [])
+                         + ([note] if adjustment and note and note not in tags else []))
     if st.button(f"Save and go to {model.next_operating_day(day, closed['Date']):%a %d %b}", type="primary", key="save_day"):
         problems = store.check(sold, prepared, prepare)
         if problems:
             for p in problems:
                 st.error(p)
         else:
-            store.save(day, sold, prepared, fc, prepare, adjustment, note, period=cond["Academic_Period"], ran_out=ran_out)
+            store.save(day, sold, prepared, fc, prepare, adjustment, day_note, period=cond["Academic_Period"], ran_out=ran_out)
             used = prepared if prepared is not None else prepare
             low = not ran_out and sold < used and used - sold <= play.LOW_WASTE * used
             st.session_state["saved_msg"] = f"Saved {day:%a %d %b}: {ui.n(sold)} meals sold." + (
@@ -160,11 +182,14 @@ with st.container(key="card_record"):
         st.success(msg)
     if st.session_state.pop("confetti", False):
         ui.confetti()
-    row = st.container(horizontal=True, gap="medium", vertical_alignment="center")
-    if not log.empty and row.button(f"Undo last entry ({log['Date'].iloc[-1]:%a %d %b})", key="undo"):
-        gone = store.undo()
-        st.session_state["saved_msg"] = f"Removed the entry for {gone:%a %d %b}."
-        st.rerun()
+    row = st.container(horizontal=True, gap="medium", vertical_alignment="center", horizontal_alignment="right")
+    if not log.empty:
+        with row.popover(f"Undo last entry ({log['Date'].iloc[-1]:%a %d %b})", icon=":material/undo:"):
+            st.write(f"Remove the entry for {log['Date'].iloc[-1]:%a %d %b}? You can record it again afterwards.")
+            if st.button("Yes, remove it", key="undo"):
+                gone = store.undo()
+                st.session_state["saved_msg"] = f"Removed the entry for {gone:%a %d %b}."
+                st.rerun()
     with row.popover("Canteen closed today?"):
         why_closed = st.text_input("Reason (optional)", placeholder="For example a public holiday", key="closed_reason")
         if st.button(f"Mark {day:%a %d %b} as closed", key="close_today"):

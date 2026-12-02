@@ -4,8 +4,8 @@ A Streamlit dashboard for canteen staff. Each day it shows how many meals to pre
 
 | Page | For | What it does |
 |---|---|---|
-| Today's plan | Staff | How it works (3 steps), meals to prepare with expected sales plus a safety margin (chance of enough food chosen on the card), reasons, special-day adjustment, week ahead (point at a day for its range and reasons), printable prep sheet, Kitchen mode, end-of-day record, closed days |
-| Results & records | Manager | Recorded days with warnings, totals for a week, month or chosen dates, leftover calendar, notes and corrections, CSV download, adding past days from a CSV file; team corner (streak, weekly rings, Beat the forecast, badges, week in review) |
+| Today's plan | Staff | How it works (3 steps), meals to prepare with expected sales plus a safety margin (chance of enough food set in a Manager setting pop-up, with a preview of the trade-off), reasons, special-day adjustment, week ahead (point at a day for its range and reasons), printable prep sheet, Kitchen mode, end-of-day record with quick tags, closed days |
+| Results & records | Manager | Streak, days with enough food, leftovers and days food ran out for a week, month or chosen dates; things to check; sales chart or leftover calendar (click a day to open it); recorded days with notes and corrections, CSV download, adding past days from a CSV file |
 | What-if | Manager | How the forecast changes with a different academic period, price or recent sales, with ready-made scenarios |
 | Replay of past days | Presentations | Result over all 126 past days (simulated), then the test period played back as if the canteen had followed the plan |
 | Model performance | Examiner | Accuracy with a switch to compare every model, training time, explanations, about and limitations |
@@ -31,15 +31,6 @@ streamlit run dashboard/app.py
 ## Online demo (optional)
 
 The dashboard can be hosted free on Streamlit Community Cloud from the public GitHub repository: create an app, choose this repository, set the main file to `dashboard/app.py` and choose Python 3.13 in the advanced settings. Recorded days are lost whenever the hosted app restarts, so use it for demonstrations only.
-
-## Docker (optional)
-
-```bash
-docker build -f dashboard/Dockerfile -t canteen-dashboard .
-docker run -p 8501:8501 canteen-dashboard
-```
-
-Then open http://localhost:8501.
 
 ## Updating the model
 

@@ -10,7 +10,7 @@ import store
 import ui
 
 st.markdown("<style>.stApp{background:#1a0b3d!important;background-image:none!important}"
-            "header[data-testid='stHeader']{background:#1a0b3d}header[data-testid='stHeader'] *{color:#ddd6fe}"
+            "header[data-testid='stHeader']{display:none}.block-container{padding-top:2rem}"
             "[data-testid='stSidebar'],[data-testid='stSidebarCollapsedControl']{display:none}"
             ".stApp :is(p,h1,h2,h3){color:#fff}.chip{font-size:1.2rem}"
             "[data-testid='stPageLink'] a{background:#2e1a5c!important;border-color:#c4b5fd!important}"
@@ -36,13 +36,19 @@ def board():
     t1, t2 = st.columns([3, 1], vertical_alignment="center")
     t1.markdown(f'<div class="kitchen"><div class="lab">PlatePlan · Kitchen display</div>'
                 f'<div class="sub">{day:%A %d %B} · {play.PERIOD_CHIP.get(period, period)}</div></div>', unsafe_allow_html=True)
-    t2.markdown(f'<div class="kitchen" style="text-align:right"><div class="num" style="font-size:3rem">{datetime.now():%H:%M}</div></div>',
-                unsafe_allow_html=True)
+    # The clock only on the real day; the demo shows a day from the sample data
+    if day.date() == datetime.now().date():
+        t2.markdown(f'<div class="kitchen" style="text-align:right"><div class="num" style="font-size:3rem">{datetime.now():%H:%M}</div></div>',
+                    unsafe_allow_html=True)
+    else:
+        t2.markdown('<div class="kitchen" style="text-align:right"><div class="sub">Demo day</div></div>', unsafe_allow_html=True)
     c1, c2 = st.columns([3, 2], gap="large")
     c1.markdown(f'<div class="kitchen"><div class="lab">Prepare</div><div class="num">{ui.n(prepare)}</div>'
                 f'<div class="sub">meals today</div></div>', unsafe_allow_html=True)
     with c1:
-        ui.chips(play.reason_chips(contrib, cond) + ([(f"Special day: {note}", "gold")] if adjustment else []))
+        # Arrows as well as colours: up raises today's number, down lowers it
+        ui.chips([({"up": "▲ ", "down": "▼ "}.get(k, "") + t, k) for t, k in play.reason_chips(contrib, cond)]
+                 + ([(f"Special day: {note}", "gold")] if adjustment else []))
     c2.markdown(f'<div class="kitchen" style="margin-top:2rem"><div class="lab">Expected to sell</div>'
                 f'<div class="num" style="font-size:4.5rem">{ui.n(insights.rnd(expected, 10))}</div>'
                 f'<div class="sub">most likely {ui.n(insights.rnd(lo, 10))} – {ui.n(insights.rnd(hi, 10))}</div></div>',
@@ -51,11 +57,12 @@ def board():
     st.markdown('<div class="kitchen"><div class="lab" style="margin-top:1.5rem">Rest of the week</div></div>', unsafe_allow_html=True)
     cols = st.columns(max(len(rest), 1))
     for col, r in zip(cols, rest.itertuples()):
-        col.markdown(f'<div class="kday"><div class="d">{r.Date:%a}</div><div class="v">{ui.n(round(r.Forecast, -1))}</div></div>',
+        col.markdown(f'<div class="kday"><div class="d">{r.Date:%a %d}</div><div class="v">{ui.n(round(r.Forecast, -1))}</div></div>',
                      unsafe_allow_html=True)
 
 
 board()
-st.write("")
-st.page_link("views/today.py", label="Exit kitchen mode", icon=":material/close:")
-st.caption("Updates automatically after the end-of-day record · large text for viewing from across the kitchen")
+e1, e2 = st.columns([4, 1], vertical_alignment="center")
+e1.caption("Updates automatically after the end-of-day record · ▲ raises today's number, ▼ lowers it")
+with e2:
+    st.page_link("views/today.py", label="Exit", icon=":material/close:")

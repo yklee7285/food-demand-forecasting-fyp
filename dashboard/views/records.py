@@ -1,4 +1,5 @@
-"""Results and records: the recorded days with alerts and corrections, and the team corner."""
+"""Results and records: how the plan did on the recorded days, with the streak, things to check, a chart or calendar of
+the days (click a day to open it) and the table of recorded days."""
 import time
 
 import pandas as pd
@@ -10,21 +11,12 @@ import play
 import store
 import ui
 
+ss = st.session_state
+
 
 @st.cache_data(show_spinner=False)
 def past_reasons():
     return play.past_reasons()
-
-
-@st.dialog("Week in review", width="large")
-def review(rev):
-    svg = ui.review_svg(rev)
-    ui.html(f'<div style="display:flex;justify-content:center">{svg}</div>')
-    st.download_button("Save as image", svg, file_name=f"week_in_review_{rev['monday']:%Y-%m-%d}.svg", mime="image/svg+xml",
-                       key="save_review")
-
-
-ui.header("Results & records", "How the plan is doing")
 
 
 def with_plans(days, level):
@@ -58,39 +50,75 @@ def add_days(days):
         box.update(label=f"Added {len(days)} days. Next day to record: {nxt:%a %d %b}.", state="complete")
 
 
-def upload_card():
-    with st.container(key="card_upload"):
-        st.markdown("#### Add past days from a file")
-        st.caption(f"For example sales exported from the till. A CSV file with the columns Date and Sold (meals sold), and "
-                   f"optionally Prepared, Ran out (yes or no) and Note, one row per open day (dates as 2026-08-07 or 07/08/2026), starting at {store.current_day():%a %d %b %Y}. "
-                   "Sundays and closed days are skipped. Nothing is saved unless the whole file is correct.")
-        f1, f2 = st.columns([3, 1], vertical_alignment="center")
-        file = f1.file_uploader("Sales file", type=["csv"], key=f"upload_{len(store.load())}", label_visibility="collapsed")
-        f2.download_button("Example file", store.upload_template(), "example_sales.csv", "text/csv", key="upload_example")
-        if file is not None:
-            try:
-                days = with_plans(store.read_upload(file), st.session_state.get("level", 80) / 100)
-            except ValueError as err:
-                st.error(str(err))
-                return
-            if st.button(f"Add {len(days)} days", type="primary", key="upload_add"):
-                add_days(days)
-                st.button("Show the updated pages", key="upload_done")
+def upload():
+    # File of past days, for example sales exported from the till; nothing is saved unless the whole file is correct
+    st.caption(f"A CSV file with the columns Date and Sold, and optionally Prepared, Ran out (yes or no) and Note, one row "
+               f"per open day from {store.current_day():%a %d %b %Y}. Sundays and closed days are skipped.")
+    file = st.file_uploader("Sales file", type=["csv"], key=f"upload_{len(store.load())}", label_visibility="collapsed")
+    st.download_button("Example file", store.upload_template(), "example_sales.csv", "text/csv", key="upload_example")
+    if file is not None:
+        try:
+            days = with_plans(store.read_upload(file), ss.get("level", 80) / 100)
+        except ValueError as err:
+            st.error(str(err))
+            return
+        if st.button(f"Add {len(days)} days", type="primary", key="upload_add"):
+            add_days(days)
+            st.button("Show the updated pages", key="upload_done")
 
 
-# ---------- Recorded days ----------
-st.markdown("### Your recorded days")
+@st.dialog("Recorded day", width="large")
+def day_card(day):
+    # One recorded day: how it went, the numbers, the main reasons for its forecast, and its note and ran-out tick
+    row = out.loc[out["Date"] == day].iloc[0]
+    st.markdown(f"#### {day:%A %d %B %Y}")
+    ui.notice("warning" if row["Unusual"] and not row["Explained"] else "explained" if row["RanOut"] else "ok",
+              "How it went:", insights.compare(row))
+    prepared = row["Prepared"] if pd.notna(row["Prepared"]) else row["Plan"]
+    ui.tiles([{"value": insights.rnd(row["Expected"], 10), "label": "forecast"},
+              {"value": row["Plan"], "label": "plan"},
+              {"value": prepared, "label": "prepared" if pd.notna(row["Prepared"]) else "prepared (the plan)"},
+              {"value": row["Sold"], "label": "sold"}], animate=False, columns="1fr 1fr 1fr 1fr", flat=True)
+    cond = model.conditions(day, store.sales(), period=row["Period"])
+    base, contrib = ui.explain(tuple(cond.items()))
+    st.markdown("**Main reasons for the forecast**")
+    ui.chips(play.reason_chips(contrib, cond))
+    note = st.text_input("Note", row["Note"] or "", key=f"dnote_{day.date()}",
+                         placeholder="For example: campus event, heavy rain")
+    ran_out = st.checkbox("Food ran out before closing", bool(row["Ran out"]), key=f"dout_{day.date()}")
+    if st.button("Save changes", type="primary", key="day_save"):
+        if note != (row["Note"] or ""):
+            store.set_note(day, note)
+        if ran_out != bool(row["Ran out"]):
+            store.set_ran_out(day, ran_out)
+        st.rerun()
+
+
+def open_clicked(event, name):
+    # Open the day clicked in a chart once; a new chart key afterwards clears the click so the same day can be opened again
+    day = ui.picked_day(event)
+    if day is not None and day in set(out["Date"]):
+        ss[f"pick_{name}"] = ss.get(f"pick_{name}", 0) + 1
+        day_card(day)
+
+
 out = insights.outcomes(store.load())
 if out.empty:
+    ui.header("Results & records", "How the plan is doing")
     st.info("No days recorded yet. Record the meals sold at the end of the day on the Today's plan page, or add past days "
-            "from a file.")
-    upload_card()
+            "from a file below.")
+    with st.container(key="card_upload"):
+        st.markdown("#### Add past days from a file")
+        upload()
     st.stop()
-st.caption("Everything on this page covers only the recorded days chosen below. To see how the plan would have done over "
-           "all past days, open Replay of past days.")
 
-period = st.segmented_control("Show", ["This week", "This month", "All recorded", "Choose dates"], default="This month",
-                              key="period")
+# ---------- Header with the choice of days ----------
+h1, h2 = st.columns([5, 4], vertical_alignment="bottom")
+with h1:
+    ui.header("Results & records", "How the plan is doing")
+PERIODS = {"Week": "This week", "Month": "This month", "All": "All recorded", "Dates": "Choose dates"}
+period = PERIODS.get(h2.segmented_control("Days shown", list(PERIODS), default="Month", key="period",
+                                          label_visibility="collapsed"), "All recorded")
 if period == "Choose dates":
     first, last = out["Date"].iloc[0].date(), out["Date"].iloc[-1].date()
     picked = st.date_input("Dates", value=(max(first, last - pd.Timedelta(days=27)), last), min_value=first, max_value=last,
@@ -103,64 +131,87 @@ if period == "Choose dates":
 else:
     rows = insights.period_rows(out, period or "All recorded")
 s = insights.summary(rows)
+st.caption(f"{rows['Date'].iloc[0]:%a %d %b} to {rows['Date'].iloc[-1]:%a %d %b} · recorded days only. For how the plan "
+           "would have done over all past days, open Replay of past days.")
 
-found = insights.alerts(out, st.session_state.get("level", 80) / 100)
-unusual = [t for k, t, _ in found if k == "warning" and t.startswith("Unusual day")]
-if len(unusual) > 1:
-    # Several unusual days: one notice listing them, with the advice once
-    details = "; ".join(text.split(" That is")[0].rstrip(".").replace("Sold", title.split(": ")[1] + ": sold", 1)
-                        for k, title, text in found if k == "warning" and title.startswith("Unusual day"))
-    ui.notice("warning", f"{len(unusual)} unusual days:", f"{details}. These are far outside the expected range. "
-              "Add a note in the Recorded days table below if you know why (for example an event), or correct the "
-              "number if it was typed wrongly.")
-    found = [f for f in found if not (f[0] == "warning" and f[1].startswith("Unusual day"))]
-for kind, title, text in found:
-    ui.notice(kind, title, text)
-
-# ---------- The chosen days ----------
-extra_left = s["known_leftover"] - s["fixed_leftover"]
-if s["known_days"]:
-    left_text = (f"{ui.n(-extra_left)} fewer meals left over" if extra_left <= 0 else f"{ui.n(extra_left)} more meals left over")
-    ui.notice("ok", f"Chosen days ({rows['Date'].iloc[0]:%d %b} to {rows['Date'].iloc[-1]:%d %b}):",
-              f"on the {s['known_days']} day{'s' if s['known_days'] != 1 else ''} when food did not run out, the plan gave "
-              f"{left_text} than cooking the same {ui.n(s['fixed'])} meals every day would have, and that fixed amount would "
-              f"have run out on {s['fixed_ran_out']} of them. The plan cooks a little extra on purpose so food runs out less "
-              "often, so over a few days its leftovers can be higher. Days when food ran out are left out, because how "
-              "many more meals could have been sold is not known.")
-
-c1, c2, c3, c4 = st.columns(4)
+# ---------- Streak and the main numbers ----------
+c0, c1, c2, c3 = st.columns([1.4, 1, 1, 1])
+with c0, st.container(key="card_streak"):
+    run, best = play.streak(out), play.best_streak(out)
+    ui.html(f'<div class="stat flat"><div class="label">Streak: days in a row with enough food</div>'
+            f'<div class="value">{run} day{"s" if run != 1 else ""}</div><div class="sub">best {best}'
+            + (" · food ran out on the last day" if not run else "") + '</div></div>')
+    open_clicked(ui.chart(ui.streak_dots(out), 28, key=f"streak_{ss.get('pick_streak', 0)}"), "streak")
 with c1:
-    ui.stat("Days with enough food", f"{s['enough']} of {s['days']}", f"aim: {st.session_state.get('level', 80)} %")
+    ui.stat("Days with enough food", f"{s['enough']} of {s['days']}", f"aim: {ss.get('level', 80)} %")
 with c2:
     ui.stat("Leftover meals", ui.n(s["leftover"]), f"worth about RM {ui.n(s['value'])}")
 with c3:
-    ui.stat("Days food ran out", str(s["ran_out"]), f"of {s['days']} chosen days")
-with c4:
-    ui.stat("Average miss", ui.n(s["difference"]), "meals a day between sold and forecast, days food did not run out")
+    ui.stat("Days food ran out", str(s["ran_out"]), f"of {s['days']} days")
+if s["known_days"]:
+    st.caption(f"Cooking the same {ui.n(s['fixed'])} meals every day would have left {ui.n(s['fixed_leftover'])} over on the "
+               f"{s['known_days']} days food did not run out (the plan: {ui.n(s['known_leftover'])}), and run out on "
+               f"{s['fixed_ran_out']} of them.")
 
-with st.container(key="card_chart"):
-    st.subheader("Meals sold and forecast", anchor=False)
-    chart = rows.drop(columns="Forecast").rename(columns={"Sold": "Meals sold", "Expected": "Forecast"})[
-        ["Date", "Meals sold", "Forecast", "Low", "High"]]
-    # Saved reasons only fit days whose forecast matches the saved past forecast (same sales before them)
-    same = (rows["Forecast"].values - rows["Date"].map(model.csv("test_predictions")["Stacking 1"]).values)
-    chart["Reasons"] = chart["Date"].map(past_reasons()).where(pd.Series(abs(same) < 1, index=chart.index)).fillna(
-        "not available for this day")
-    ui.chart(ui.sold_vs_forecast(chart), 400)
-    st.caption("The shaded band is the expected range for each day. On special days the forecast includes the adjustment. "
-               "Point at a day to see the main reasons behind its forecast.")
+# ---------- Things to check ----------
+found = insights.alerts(out, ss.get("level", 80) / 100)
+warnings = [f for f in found if f[0] == "warning"]
+unusual = [f for f in warnings if f[1].startswith("Unusual day")]
+if len(unusual) > 1:
+    # Several unusual days: one line listing them
+    days = ", ".join(t.split(": ")[1] for _, t, _ in unusual)
+    warnings = [f for f in warnings if f not in unusual] + [
+        ("warning", f"{len(unusual)} unusual days:", f"{days}. Click the day in the chart or calendar to add a note if you "
+                                                     "know why, or correct the number if it was typed wrongly.")]
+others = [f for f in found if f[0] != "warning"]
+with st.container(key="card_check"):
+    st.markdown(f"#### Things to check ({len(warnings)})" if warnings else "#### Latest days: all on track")
+    st.caption("Checks on the most recent recorded days, whichever days are shown: unusual days, food running out too "
+               "often, and whether the forecasts are still as accurate as usual.")
+    for kind, title, text in warnings + others:
+        ui.notice(kind, title, text)
 
-with st.container(key="card_heatmap"):
-    st.markdown("#### Leftover calendar")
-    st.caption(f"One square per open day, coloured once the day is recorded · {int((~out['RanOut']).sum())} of {len(out)} "
-               "recorded days had enough food. Point at a square to see the day.")
-    ui.heatmap(out, store.closed_days()["Date"], today=store.current_day(), end=model.last_data_day())
+# ---------- Chart or calendar ----------
+with st.container(key="card_days"):
+    v1, v2 = st.columns([1, 1], vertical_alignment="center")
+    with v2, st.container(horizontal=True, horizontal_alignment="right"):
+        view = st.segmented_control("View", ["Sales chart", "Leftover calendar"], default="Sales chart", key="days_view",
+                                    label_visibility="collapsed") or "Sales chart"
+    if view == "Sales chart":
+        v1.markdown("#### Meals sold and forecast")
+        chart = rows.drop(columns="Forecast").rename(columns={"Sold": "Meals sold", "Expected": "Forecast"})[
+            ["Date", "Meals sold", "Forecast", "Low", "High"]]
+        # Saved reasons only fit days whose forecast matches the saved past forecast (same sales before them)
+        same = (rows["Forecast"].values - rows["Date"].map(model.csv("test_predictions")["Stacking 1"]).values)
+        chart["Reasons"] = chart["Date"].map(past_reasons()).where(pd.Series(abs(same) < 1, index=chart.index)).fillna(
+            "not available for this day")
+        open_clicked(ui.chart(ui.sold_vs_forecast(chart, clickable=True), 400, key=f"chart_{ss.get('pick_chart', 0)}"),
+                     "chart")
+        st.caption("The shaded band is the expected range. Click a day to open it.")
+    else:
+        v1.markdown("#### Leftover calendar")
+        open_clicked(ui.chart(ui.heatmap(out, store.closed_days()["Date"], today=store.current_day(),
+                                         end=model.last_data_day()), 300, key=f"cal_{ss.get('pick_cal', 0)}"), "cal")
+        st.caption(f"All recorded days · {int((~out['RanOut']).sum())} of {len(out)} had enough food. Days food ran out are "
+                   "marked with a cross. Click a recorded day to open it.")
 
 with st.container(key="card_table"):
-    st.subheader("Recorded days", anchor=False)
+    t1, t2 = st.columns([1, 2], vertical_alignment="center")
+    t1.subheader("Recorded days", anchor=False)
+    with t2.container(horizontal=True, horizontal_alignment="right", gap="small"):
+        st.download_button("Download", store.load().to_csv(index=False), "daily_log.csv", "text/csv",
+                           icon=":material/download:", key="download_log")
+        with st.popover("Add from a file", icon=":material/upload_file:"):
+            upload()
+        with st.popover("Reset", icon=":material/delete:"):
+            st.write("This deletes every recorded day and closed day and starts again from the first day. It cannot be undone.")
+            if st.button("Yes, delete everything", type="primary", key="reset"):
+                store.reset()
+                st.rerun()
     show = rows.assign(Result=["food ran out" if r.RanOut else f"{ui.n(r.Leftover)} left over" for r in rows.itertuples()])
     show = show[["Date", "Period", "Forecast", "Plan", "Prepared", "Sold", "Ran out", "Result", "Note"]].iloc[::-1]
     show["Ran out"] = rows["RanOut"].iloc[::-1].values
+    show["Period"] = show["Period"].map(lambda p: p[0] + p[1:].lower() if isinstance(p, str) and p else p)
     show["Prepared"] = show["Prepared"].map(lambda v: "" if pd.isna(v) else f"{int(v)}")
     edited = st.data_editor(show, hide_index=True, width="stretch", key="log_table",
                             disabled=[c for c in show.columns if c not in ("Sold", "Prepared", "Ran out", "Note")], column_config={
@@ -187,63 +238,9 @@ with st.container(key="card_table"):
         elif (old["Note"] or "") != (new["Note"] or ""):
             store.set_note(old["Date"], new["Note"] or "")
             st.rerun()
-    st.caption("Click a cell to add a note, correct meals sold or prepared, or tick the days food ran out. Corrections are written into the note. "
-               "A day with a note counts as explained.")
+    st.caption("Click a cell to correct meals sold or prepared, tick the days food ran out or add a note. A day with a note "
+               "counts as explained.")
     closed = store.closed_days()
     if not closed.empty:
         st.caption("Closed days: " + ", ".join(f"{r.Date:%a %d %b}" + (f" ({r.Reason})" if r.Reason else "")
                                                for r in closed.itertuples()))
-    d1, d2 = st.columns([1, 3])
-    d1.download_button("Download as CSV", store.load().to_csv(index=False), "daily_log.csv", "text/csv")
-    with d2.popover("Reset (delete all recorded days)"):
-        st.write("This deletes every recorded day and closed day and starts again from the first day. It cannot be undone.")
-        if st.button("Yes, delete everything", type="primary", key="reset"):
-            store.reset()
-            st.rerun()
-
-upload_card()
-
-# ---------- Team corner ----------
-st.markdown("### Team corner")
-st.caption("Optional extras to keep the kitchen team motivated. They do not change the plan.")
-day = store.current_day()
-guesses = store.guesses()
-results = play.beat(out, guesses)
-earned = play.badges(out)
-t1, t2 = st.columns(2, gap="medium")
-with t1, st.container(key="card_rings"):
-    run = play.streak(out)
-    st.markdown("#### This week")
-    ui.chips([(f"{run}-day streak with enough food" if run else "No streak yet: food ran out on the last day", "gold" if run >= 3 else "")])
-    r = play.rings(out)
-    if r:
-        ui.rings(r)
-    else:
-        st.caption("The rings fill up as days are recorded this week.")
-with t2, st.container(key="butter_beat"):
-    st.markdown("#### Beat the forecast")
-    mine = guesses.loc[guesses["Date"] == day, "Guess"]
-    if not results.empty and results["Date"].iloc[-1] == out["Date"].iloc[-1]:
-        g = results.iloc[-1]
-        verdict = {"Team": "The team was closer!", "Forecast": "The forecast was closer this time.", "Tie": "A tie!"}[g["Winner"]]
-        st.markdown(f"{g['Date']:%a}: team guessed {ui.n(g['Guess'])}, forecast {ui.n(g['Expected'])}, "
-                    f"sold {ui.n(g['Sold'])}. **{verdict}**")
-    if len(mine):
-        st.markdown(f"Team guess for {day:%a %d %b}: **{ui.n(mine.iloc[0])} meals**. See who was closer after that day is recorded.")
-    else:
-        st.caption(f"Guess the meals sold on {day:%a %d %b}. After the day is recorded, see who was closer: the team or the forecast.")
-    g1, g2 = st.columns([3, 2], vertical_alignment="bottom")
-    guess = g1.number_input("Your guess", min_value=0, max_value=store.MAX_MEALS, value=None, step=10,
-                            key=f"guess_{day.date()}", placeholder="Meals")
-    if g2.button("Lock in" if not len(mine) else "Change", key="save_guess", disabled=guess is None):
-        store.save_guess(day, guess)
-        st.rerun()
-    score = play.beat_score(results)
-    ui.chips([(f"Team {score['team']} – Forecast {score['forecast']} this month", "dark")])
-with st.container(key="card_badges"):
-    b1, b2 = st.columns([3, 1], vertical_alignment="center")
-    b1.markdown(f"#### Badges · {sum(b['earned'] for b in earned)} of {len(earned)}")
-    monday = out["Date"].iloc[-1] - pd.Timedelta(days=out["Date"].iloc[-1].dayofweek)
-    if b2.button("Week in review", key="open_review", icon=":material/auto_awesome:"):
-        review(play.week_review(out, results, monday))
-    ui.badge_grid(earned)

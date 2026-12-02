@@ -17,7 +17,8 @@ naive = res.loc[[i for i in res.index if i.startswith("Seasonal naive")][0]]
 tune = model.table("tuning_comparison").loc["Stacking 1"]
 
 ui.header("Model performance", "How good is the model?",
-          f"Test period {m['test_dates'][0]} to {m['test_dates'][1]}: {len(tp)} days the model never saw in training. "
+          f"Test period {pd.Timestamp(m['test_dates'][0]):%d %b} to {pd.Timestamp(m['test_dates'][1]):%d %b %Y}: {len(tp)} days "
+          "the model never saw in training. "
           "All figures come from the final run of notebooks/synthetic_canteen/canteen_methodology_improved.ipynb.")
 
 c1, c2, c3, c4 = st.columns(4)
@@ -31,20 +32,23 @@ with c4:
     ui.stat("Training", f"{tune['Total time (s)'].iloc[0] / tune['Total time (s)'].iloc[1]:.1f}× faster",
             "than tuning the whole stack with a grid search, as in Seyam et al. (2025)")
 
-with st.container(key="card_adds"):
-    st.markdown("#### What this project adds")
-    st.markdown(
-        "The project replicates the stacking ensemble of **Seyam et al. (2025)** on a made-up university-canteen dataset, "
-        "then improves it in three ways (research objectives, RO):\n"
-        "- **RO1, faster training:** the stack's final step is tuned with RidgeCV instead of a grid search that retrains "
-        "the whole stack. Same forecasts, about 3× less training time (Training time tab).\n"
-        "- **RO2, other food sectors:** the same method was tested on three other datasets (university canteen waste, meal "
-        "delivery, restaurant waste) in the project notebooks. The stacks beat every single model on meal delivery and came "
-        "close to the best single model on restaurant waste; the canteen-waste data had no pattern any model could learn. This dashboard uses the canteen model only.\n"
-        "- **RO3, explanations:** SHAP and LIME show what drives each forecast (What drives the forecast tab, and the "
-        "reasons on Today's plan).\n\n"
-        "Stacking 1 is used because it is the authors' ensemble that the project set out to improve. On this data it is as "
-        "accurate as the best single model (Random Forest), because random day-to-day noise limits every model.")
+st.markdown("#### What this project adds")
+st.caption("It replicates the stacking ensemble of Seyam et al. (2025) on a made-up university-canteen dataset, then improves "
+           "it in three ways (research objectives, RO).")
+r1, r2, r3 = st.columns(3)
+with r1, st.container(key="card_ro1"):
+    ui.html(f'<div class="stat flat"><div class="label">RO1 · Faster training</div><div class="value">{tune["Total time (s)"].iloc[0] / tune["Total time (s)"].iloc[1]:.1f}× faster</div></div>')
+    st.markdown("The stack's final step is tuned with RidgeCV instead of a grid search that retrains the whole stack. "
+                "Same forecasts. See the Training time tab.")
+with r2, st.container(key="card_ro2"):
+    ui.html('<div class="stat flat"><div class="label">RO2 · Other food sectors</div><div class="value">3 more datasets</div></div>')
+    st.markdown("Canteen waste, meal delivery and restaurant waste, in the project notebooks. The stacks beat every single "
+                "model on meal delivery; the canteen-waste data had no pattern any model could learn.")
+with r3, st.container(key="card_ro3"):
+    ui.html('<div class="stat flat"><div class="label">RO3 · Explanations</div><div class="value">SHAP + LIME</div></div>')
+    st.markdown("Show what drives each forecast: the What drives the forecast tab, and the reasons on Today's plan.")
+st.caption("Stacking 1 is used because it is the authors' ensemble that the project set out to improve. On this data it is as "
+           "accurate as the best single model (Random Forest), because random day-to-day noise limits every model.")
 
 acc, speed, drivers, about = st.tabs(["Accuracy", "Training time", "What drives the forecast", "About and limitations"])
 
@@ -53,7 +57,7 @@ with acc:
     show = res[cols].rename(columns={"R2": "R²", "Accuracy (%)": "Accuracy = 100 − MAPE (%)"})
     st.dataframe(show.style.format("{:,.2f}").format("{:.3f}", subset=["R²"]).apply(
         lambda r: ["font-weight:bold;background-color:rgba(109,40,217,.14)" if r.name.startswith("Stacking 1") else "" for _ in r],
-        axis=1), width="stretch")
+        axis=1), width="stretch", column_config={"_index": st.column_config.Column("Model", width=290)})
     st.caption("The dashboard uses Stacking 1 (highlighted). Errors are in meals. Accuracy = 100 − MAPE is the metric used by Seyam et al. (2025), "
                "shown for comparison only. Stacking training times cover the stack only.")
     singles = [c for c in ["RF", "XGBoost", "SVR", "LSTM"] if c in tp]
@@ -145,18 +149,18 @@ with about:
     q = err.quantile(insights.DEFAULT_LEVEL)
     excess = (err[err > q] - q).mean()
     st.markdown(f"""
-**Project.** Final-year project *Food Waste Prediction System for Campus Canteens*: forecast daily meal demand so that a
+**Project.** Final-year project *Food Demand Forecasting System*: forecast daily meal demand so that a
 canteen prepares closer to what it sells and wastes less food.
 
-**Data.** Synthetic daily meals sold, Monday to Saturday, {m['train_dates'][0]} to {m['test_dates'][1]}, generated from
+**Data.** Synthetic daily meals sold, Monday to Saturday, {pd.Timestamp(m['train_dates'][0]):%d %b %Y} to {pd.Timestamp(m['test_dates'][1]):%d %b %Y}, generated from
 assumed day-of-week and academic-period effects plus random variation. Not recorded sales.
 
 **Model.** Stacking 1: Random Forest, XGBoost and SVR, combined by a Ridge regression (alpha chosen by RidgeCV). Trained on
-days up to {m['train_dates'][1]}; evaluated on the days after. The dashboard loads the model saved by the notebook and never
+days up to {pd.Timestamp(m['train_dates'][1]):%d %b %Y}; evaluated on the days after. The dashboard loads the model saved by the notebook and never
 retrains it. Recorded days only update the recent-sales inputs.
 
 **Explanations.** The reason on the Today's plan page comes from SHAP values (permutation explainer, 100 reference training days):
-each forecast is split into a typical day plus one contribution per input. LIME is available above as a second method.
+each forecast is split into a typical day plus one contribution per input. LIME, a second method, is in the What drives the forecast tab.
 
 **Limitations.**
 - The data is synthetic, so accuracy figures do not describe a real canteen.

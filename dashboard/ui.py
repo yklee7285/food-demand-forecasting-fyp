@@ -1,4 +1,4 @@
-"""Shared look: theme styles, cards, notices, charts and the drawn visuals (mascot, gauge, rings, calendar, badges)."""
+"""Shared look: theme styles, cards, notices, charts and the drawn visuals (mascot, gauge, calendar, streak)."""
 import base64
 import math
 from datetime import datetime
@@ -30,7 +30,7 @@ h1,h2,h3,.big,.display{font-family:'Bricolage Grotesque','Segoe UI',sans-serif!i
 /* Sticker cards: keyed containers named card_*, hero_*, butter_*, dark_* */
 div[class*="st-key-card_"],div[class*="st-key-hero_"],div[class*="st-key-butter_"],div[class*="st-key-dark_"],div[class*="st-key-peach_"],
 [data-testid="stTabPanel"]{border:2px solid var(--ink);border-radius:24px;box-shadow:5px 5px 0 var(--ink);padding:20px;
- background:#fff;margin-bottom:6px;box-sizing:border-box;justify-content:center}
+ background:#fff;margin-bottom:6px;box-sizing:border-box;justify-content:flex-start}
 /* Even inner spacing: no extra space above a card's headings or below a block of drawn content */
 :is(div[class*="st-key-card_"],div[class*="st-key-hero_"],div[class*="st-key-butter_"],div[class*="st-key-dark_"],div[class*="st-key-peach_"],
  [data-testid="stTabPanel"]) :is(h1,h2,h3,h4){padding-top:0;text-box:trim-both cap alphabetic}
@@ -82,12 +82,13 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 .hero .sub{font-size:.85rem}
 .stat{background:#fff;border:2px solid var(--ink);border-radius:20px;box-shadow:4px 4px 0 var(--ink);padding:14px 18px;min-height:124px;
  height:calc(100% - 6px);box-sizing:border-box;margin-bottom:6px}
-.stat,.tile{display:flex;flex-direction:column;justify-content:center}
+.stat,.tile{display:flex;flex-direction:column;justify-content:flex-start}
 .stat .label{font-size:.85rem;color:var(--muted);font-weight:600}
+.stat.flat{border:none!important;box-shadow:none!important;padding:0!important;min-height:0!important;height:auto!important;margin-bottom:10px;background:none}
 .stat .value{font-family:'Bricolage Grotesque',sans-serif;font-size:2rem;font-weight:800;line-height:1.15;color:var(--ink)}
-.stat .sub{font-size:.8rem;color:var(--muted)}
-.notice{display:flex;gap:12px;align-items:center;border:2px solid var(--ink);border-radius:18px;padding:16px;margin:0 0 12px;
- line-height:1.5;font-size:.95rem;box-shadow:3px 3px 0 var(--ink)}
+.stat .sub{font-size:.85rem;color:var(--muted)}
+.notice{display:flex;gap:12px;align-items:center;border:1.5px solid var(--ink);border-radius:18px;padding:14px 16px;margin:0 0 12px;
+ line-height:1.5;font-size:.95rem}
 .notice .icon{flex:none;width:26px;height:26px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:800;
  border:2px solid var(--ink)}
 .notice.ok{background:#fff}.notice.ok .icon{background:var(--mist);color:var(--pp)}
@@ -95,13 +96,13 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 .notice.explained{background:#f3f0fa}.notice.explained .icon{background:var(--lav);color:var(--ink)}
 /* Chips */
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
-.chip{display:inline-flex;align-items:center;gap:6px;border:2px solid var(--ink);border-radius:999px;padding:3px 12px;font-weight:600;
- font-size:.88rem;background:#fff;color:var(--ink)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:none;border-radius:999px;padding:4px 12px;font-weight:600;
+ font-size:.88rem;background:var(--mist);color:var(--ink)}
 .chip,.chip *{color:var(--ink)!important}.chip.up{background:var(--mist)}.chip.down{background:var(--peach)}.chip.gold{background:var(--mango)}.chip.dark{background:var(--ink)}.chip.dark,.chip.dark *{color:#fff!important}
 /* Greeting */
 .greet{display:flex;gap:18px;align-items:center}
-.greet .hi{font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--pp);margin-bottom:10px}
-.greet .date{font-family:'Bricolage Grotesque',sans-serif;font-size:2.3rem;font-weight:800;line-height:1.05;color:var(--ink)}
+.greet .hi{font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--pp);margin-bottom:6px}
+.greet .date{font-family:'Bricolage Grotesque',sans-serif;font-size:clamp(1.5rem,2.4vw,2rem);font-weight:800;line-height:1.05;color:var(--ink)}
 .bubble{position:relative;background:#fff;border:2px solid var(--ink);border-radius:16px;padding:12px 14px;margin-top:8px;font-size:.98rem;
  display:inline-block;color:var(--ink)}
 /* Prepare card */
@@ -110,7 +111,7 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 .prep .lab{font-size:.85rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--lav)}
 .prep .sub{color:#fff;font-size:.95rem}
 .calc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:14px 0 8px;color:#fff}
-.calc span:nth-child(odd){background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.5);border-radius:10px;padding:3px 9px}
+.calc span{padding:0}
 .calc b{font-family:'Bricolage Grotesque',sans-serif;font-size:1.05rem}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .step{display:flex;gap:10px;align-items:center;border:2px solid var(--ink);border-radius:14px;padding:10px 12px;background:var(--mist);
@@ -136,16 +137,6 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 .week .today .bar{background:var(--pp)}
 .week .col{min-width:0}.week .v{font-weight:700;font-size:.85rem;color:var(--ink)}.week .d{font-size:.75rem;line-height:1.25;color:var(--muted);margin-top:4px;text-align:center}
 .day{border:2px solid var(--ink);border-radius:14px;padding:10px 12px;background:#fff;margin-bottom:8px}
-/* Rings legend, badges, flow */
-.legend{display:flex;flex-direction:column;gap:6px;font-size:.92rem;color:var(--ink)}
-.legend b{font-family:'Bricolage Grotesque',sans-serif;font-size:1.15rem}
-.dot{display:inline-block;width:12px;height:12px;border-radius:99px;border:2px solid var(--ink);margin-right:6px;vertical-align:-1px}
-.badges{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px}
-.badge{text-align:center;font-size:.8rem;color:var(--muted)}
-.badge .m{width:62px;height:62px;margin:0 auto 6px;border-radius:999px;display:flex;align-items:center;justify-content:center;
- font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:1.05rem;border:2px dashed #a59bc4;color:#a59bc4;background:#fff}
-.badge.on .m{border:2px solid var(--ink);background:var(--pp);color:#fff;box-shadow:3px 3px 0 var(--ink)}
-.badge .n{font-weight:700;color:var(--ink);font-size:.85rem}
 /* Impact tiles */
 .tiles{display:grid;grid-template-columns:2fr 1fr 1fr;gap:16px;margin-bottom:6px;height:calc(100% - 6px);box-sizing:border-box}
 .tile{border:2px solid var(--ink);border-radius:22px;box-shadow:5px 5px 0 var(--ink);padding:16px 18px;background:#fff;color:var(--ink)}
@@ -159,27 +150,44 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 @container (max-width:820px){.tiles{grid-template-columns:1fr 1fr}.tile.big{grid-column:span 2;grid-row:auto}}
 @container (max-width:420px){.tiles{grid-template-columns:1fr}.tile.big{grid-column:auto}}
 /* Kitchen display */
-.kitchen .num{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:8rem;line-height:.9;color:#fff}
+.kitchen .num{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(6rem,13vw,11rem);line-height:.9;color:#fff}
 .kitchen .lab{font-size:1.3rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--lav)}
 .kitchen .sub{font-size:1.4rem;color:var(--lav)}
 .kday{background:#2e1a5c;border:2px solid #3b1f73;border-radius:18px;padding:18px;text-align:center;color:#fff;display:flex;flex-direction:column;gap:12px}
-.kday .d{font-size:1.2rem;line-height:1.2;color:var(--lav)}.kday .v{font-family:'Bricolage Grotesque',sans-serif;font-size:2.4rem;font-weight:800;line-height:1.1}
+.kday .d{font-size:1.2rem;line-height:1.2;color:var(--lav)}.kday .v{font-family:'Bricolage Grotesque',sans-serif;font-size:clamp(2.4rem,3.6vw,3.2rem);font-weight:800;line-height:1.1}
 /* Events */
 .events{display:flex;flex-direction:column;gap:6px}
 .ev{border:2px solid var(--ink);border-radius:12px;padding:10px 12px;font-size:.88rem;line-height:1.3;background:#fff}
 .ev.ev-warning{background:var(--rose)}.ev.ev-badge{background:var(--mist)}.ev.ev-period{background:var(--butter)}
 /* Buttons */
 .stButton button,.stDownloadButton button,.stFormSubmitButton button,[data-testid="stPageLink"] a,[data-testid="stPopover"] > div > button,
-[data-testid="stPopoverButton"]{min-height:44px;border:2px solid var(--ink)!important;
- box-shadow:3px 3px 0 var(--ink);font-weight:600;transition:transform .08s,box-shadow .08s}
+[data-testid="stPopoverButton"]{min-height:44px;border:1.5px solid var(--ink)!important;
+ box-shadow:none;font-weight:600;transition:transform .08s,box-shadow .08s,background .08s}
+/* One strong style for the main action on a page; other buttons stay light */
+[data-testid="stBaseButton-primary"]{border-width:2px!important;box-shadow:3px 3px 0 var(--ink)}
 [data-testid="stPageLink"] a,[data-testid="stPopover"] > div > button,[data-testid="stPopoverButton"]{display:flex;align-items:center;background:#fff}
 /* Collapsible sections in the same outlined style as the cards */
 [data-testid="stExpander"] details{border:2px solid var(--ink)!important;border-radius:18px;box-shadow:4px 4px 0 var(--ink);background:#fff}
 [data-testid="stExpander"]{margin-bottom:6px}
 [data-testid="stExpander"] summary{padding:12px 16px}
 [data-testid="stExpanderDetails"]{padding:16px}
-.stButton button:hover,.stDownloadButton button:hover,.stFormSubmitButton button:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
-.stButton button:active,.stFormSubmitButton button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.stButton button:hover,.stDownloadButton button:hover,[data-testid="stPopoverButton"]:hover,[data-testid="stPageLink"] a:hover{background:var(--mist)}
+[data-testid="stBaseButton-primary"]:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+[data-testid="stBaseButton-primary"]:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+/* Narrow screens (tablets): rows of cards stack, rows of number cards become two across; labels wrap instead of being cut */
+@media (max-width:1000px){
+ [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] > div[class*="st-key-"]){flex-wrap:wrap}
+ [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] > div[class*="st-key-"]):not(:has(.stat)) > [data-testid="stColumn"]{flex:1 1 100%!important;min-width:100%!important}
+ [data-testid="stHorizontalBlock"]:has(.stat){flex-wrap:wrap}
+ [data-testid="stHorizontalBlock"]:has(.stat) > [data-testid="stColumn"]{flex:1 1 calc(50% - 1rem)!important;min-width:calc(50% - 1rem)!important}}
+[data-testid="stCheckbox"] label :is(p,div){white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+/* No extra space under a notice that ends a card */
+div[class*="st-key-card_"] [data-testid="stElementContainer"]:last-child .notice{margin-bottom:0}
+/* Tabs as clear, larger buttons */
+[data-testid="stTabs"] [role="tab"]{font-size:1rem;font-weight:600;padding:8px 16px;border-radius:999px}
+[data-testid="stTabs"] [role="tab"][aria-selected="true"]{background:var(--mist)}
+/* No chart toolbar on cards where the chart is clicked to open a day */
+div[class*="st-key-card_days"] [data-testid="stElementToolbar"],div[class*="st-key-card_streak"] [data-testid="stElementToolbar"]{display:none}
 [data-testid="stPageLink"] a{background:#fff;border-radius:999px;padding:0 16px}
 /* Confetti */
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:999999;overflow:hidden}
@@ -275,11 +283,11 @@ def mascot_img(mood, size=96):
 
 
 def greeting(day, period, mood, message, tags, with_mascot=True):
-    hour = datetime.now().hour
-    hour_word = "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"
+    # Date and academic period of the day being planned (the demo day, not the real date), with an optional message
     face = mascot(mood, 104) if with_mascot else ""
-    html(f'<div class="greet popin">{face}<div><div class="hi">{hour_word} · {escape(period or "")}</div>'
-         f'<div class="date">{day:%A %d %B %Y}</div><div class="bubble">{escape(message)}</div></div></div>')
+    bubble = f'<div class="bubble">{escape(message)}</div>' if message else ""
+    html(f'<div class="greet popin">{face}<div><div class="hi">{escape(period or "")}</div>'
+         f'<div class="date">{day:%A %d %B %Y}</div>{bubble}</div></div>')
     if tags:
         chips(tags)
 
@@ -323,25 +331,6 @@ def prepare_card(prepare, expected, lo, hi, level):
          f'<span>safety margin <b>{n(abs(margin))}</b></span></div>'
          f'<div class="sub" style="color:#fff;font-size:.9rem">The margin gives enough food on about {level} % of days. '
          f'Sales will most likely be between <b>{n(round(lo, -1))}</b> and <b>{n(round(hi, -1))}</b>.</div>')
-
-
-def rings(r):
-    # Three rings for this week: days with enough food, days with low leftovers, days recorded
-    parts = [(r["enough"], PURPLE, 64), (r["low"], MANGO, 48), (r["recorded"], PINK, 32)]
-    svg = ['<svg width="140" height="140" viewBox="5 5 140 140" role="img" aria-label="This week rings">']
-    for value, colour, radius in parts:
-        frac = min(value / r["open_days"], 1) if r["open_days"] else 0
-        svg.append(f'<circle cx="75" cy="75" r="{radius}" stroke="#ede9fe" stroke-width="12" fill="none"/>')
-        if frac >= 0.999:
-            svg.append(f'<circle cx="75" cy="75" r="{radius}" stroke="{colour}" stroke-width="12" fill="none"/>')
-        elif frac > 0:
-            svg.append(f'<path d="{_arc(75, 75, radius, 0, 360 * frac)}" stroke="{colour}" stroke-width="12" fill="none" stroke-linecap="round"/>')
-    svg.append("</svg>")
-    d = r["open_days"]
-    legend = (f'<div class="legend"><div><span class="dot" style="background:{PURPLE}"></span><b>{r["enough"]}/{d}</b> enough food</div>'
-              f'<div><span class="dot" style="background:{MANGO}"></span><b>{r["low"]}/{d}</b> low leftovers</div>'
-              f'<div><span class="dot" style="background:{PINK}"></span><b>{r["recorded"]}/{d}</b> recorded</div></div>')
-    html(f'<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">{"".join(svg)}{legend}</div>')
 
 
 def outlook(frame, today, reasons=None):
@@ -397,96 +386,96 @@ LEFTOVER_BINS = [(300, "under 300", MIST), (600, "300–600", LILAC), (900, "600
 def heatmap(out, closed=(), today=None, end=None, min_weeks=8):
     # Calendar of the open days from the first recorded week to the end of the period (or today, if later): Monday to
     # Saturday down, weeks across. Recorded days are coloured by leftovers or marked when food ran out; the next day to
-    # record is outlined and later days are empty squares, so the calendar fills up as days are recorded
-    if out.empty:
-        return
+    # record is outlined and later days are pale squares. Returns a chart where a recorded day can be clicked
     today = pd.Timestamp(today) if today is not None else out["Date"].iloc[-1] + pd.Timedelta(days=1)
     first = out["Date"].iloc[0] - pd.Timedelta(days=out["Date"].iloc[0].dayofweek)
     last = max(out["Date"].iloc[-1], today, pd.Timestamp(end) if end is not None else today)
     weeks = max((last - first).days // 7 + 1, min_weeks)
-    s, g, left, top = 22, 5, 34, 22
-    width, height = left + weeks * (s + g), top + 6 * (s + g)
-    svg = [f'<svg viewBox="0 0 {width} {height}" style="width:100%;max-width:{int(width * 1.6)}px;height:auto" role="img" '
-           f'aria-label="Leftover calendar">']
-    for i, name in [(0, "Mon"), (2, "Wed"), (4, "Fri")]:
-        svg.append(f'<text x="0" y="{top + i * (s + g) + 15}" font-size="11" fill="#4b4266">{name}</text>')
-    month = None
+    closed, recorded = {pd.Timestamp(c) for c in closed}, {r.Date: r for r in out.itertuples()}
+    rows, months, month = [], [], None
     for w in range(weeks):
-        d = first + pd.Timedelta(days=7 * w)
-        if d.month != month:
-            month = d.month
-            svg.append(f'<text x="{left + w * (s + g)}" y="12" font-size="11" fill="#4b4266">{d:%b}</text>')
-    closed = {pd.Timestamp(c) for c in closed}
-    recorded = {r.Date: r for r in out.itertuples()}
-    for i in range(weeks * 7):
-        day = first + pd.Timedelta(days=i)
-        if day.dayofweek == 6 or day < out["Date"].iloc[0]:
-            continue
-        x, y = left + (i // 7) * (s + g), top + day.dayofweek * (s + g)
-        box = f'x="{x}" y="{y}" width="{s}" height="{s}" rx="6"'
-        if day in recorded:
-            r = recorded[day]
-            if r.RanOut:
-                fill, what = CORAL, "food ran out"
+        monday = first + pd.Timedelta(days=7 * w)
+        months.append(f"{monday:%b}" if monday.month != month else "")
+        month = monday.month
+        for k in range(6):
+            day = monday + pd.Timedelta(days=k)
+            if day < out["Date"].iloc[0]:
+                continue
+            if day in recorded:
+                r = recorded[day]
+                status = "food ran out" if r.RanOut else next(lab for limit, lab, _ in LEFTOVER_BINS if r.Leftover < limit)
+                what = "food ran out" if r.RanOut else f"{n(r.Leftover)} left over"
+            elif day in closed:
+                status, what = "closed", "closed"
+            elif day == today:
+                status, what = "next day to record", "next day to record"
             else:
-                fill = next(c for limit, _, c in LEFTOVER_BINS if r.Leftover < limit)
-                what = f"{n(r.Leftover)} left over"
-            svg.append(f'<rect {box} fill="{fill}" stroke="#1e1033" stroke-width="1.5"><title>{day:%a %d %b}: {what}</title></rect>')
-        elif day in closed:
-            svg.append(f'<rect {box} fill="none" stroke="#a59bc4" stroke-dasharray="3 2"><title>{day:%a %d %b}: closed</title></rect>')
-        elif day == today:
-            svg.append(f'<rect {box} fill="#fff" stroke="{PURPLE}" stroke-width="2.5"><title>{day:%a %d %b}: next day to record'
-                       f'</title></rect>')
-        else:
-            svg.append(f'<rect {box} fill="#f6f3ff" stroke="#ddd6fe" stroke-width="1.5"><title>{day:%a %d %b}: not recorded yet'
-                       f'</title></rect>')
-    svg.append("</svg>")
-    dot = '<span style="margin-right:12px"><span class="dot" style="background:{};border-color:{}"></span>{}</span>'
-    key = "".join(dot.format(c, INK, lab) for _, lab, c in LEFTOVER_BINS)
-    key += dot.format(CORAL, INK, "food ran out") + dot.format("#fff", PURPLE, "next day to record")
-    key += dot.format("#f6f3ff", LAVENDER, "not recorded yet")
-    html(f'<div style="overflow-x:auto">{"".join(svg)}</div><div class="endnote" style="font-size:.82rem;color:#4b4266;margin-top:8px">'
-         f'Leftovers: {key}</div>')
+                status, what = "not recorded yet", "not recorded yet"
+            rows.append({"Week": f"{w:03d}", "Day": f"{day:%a}", "Date": day, "Status": status,
+                         "What": f"{day:%a %d %b}: {what}", "Recorded": day in recorded})
+    data = pd.DataFrame(rows)
+    domain = [lab for _, lab, _ in LEFTOVER_BINS] + ["food ran out", "next day to record", "not recorded yet", "closed"]
+    fills = [c for _, _, c in LEFTOVER_BINS] + [CORAL, "#ffffff", "#f6f3ff", "#ffffff"]
+    strokes = [INK] * (len(LEFTOVER_BINS) + 1) + [PURPLE, LAVENDER, GREY]
+    labels = "[" + ",".join(f"'{m}'" for m in months) + "][toNumber(datum.value)]"
+    pick = alt.selection_point(name="day", fields=["Date"], on="click", empty=False)
+    squares = alt.Chart(data).mark_rect(cornerRadius=6, strokeWidth=1.5).encode(
+        x=alt.X("Week:O", title=None, scale=alt.Scale(paddingInner=0.18),
+                axis=alt.Axis(labelExpr=labels, orient="top", ticks=False, domain=False, labelAngle=0, labelAlign="left")),
+        y=alt.Y("Day:O", title=None, sort=["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], scale=alt.Scale(paddingInner=0.18),
+                axis=alt.Axis(ticks=False, domain=False)),
+        color=alt.Color("Status:N", scale=alt.Scale(domain=domain, range=fills),
+                        legend=alt.Legend(orient="bottom", title=None, symbolType="square", symbolStrokeColor=INK,
+                                          symbolStrokeWidth=1.5, columns=4, labelLimit=200)),
+        stroke=alt.Stroke("Status:N", scale=alt.Scale(domain=domain, range=strokes), legend=None),
+        strokeDash=alt.condition("datum.Status == 'closed'", alt.value([3, 2]), alt.value([1, 0])),
+        tooltip=[alt.Tooltip("What:N", title="Day")]).add_params(pick)
+    # A cross on days food ran out, so they do not rely on colour alone
+    cross = alt.Chart(data[data["Status"] == "food ran out"]).mark_text(text="✕", fontSize=13, fontWeight="bold", color="#ffffff").encode(
+        x="Week:O", y=alt.Y("Day:O", sort=["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]), tooltip=[alt.Tooltip("What:N", title="Day")])
+    return alt.layer(squares, cross).properties(height=210)
 
 
-def badge_grid(items):
-    cells = [f'<div class="badge{" on" if b["earned"] else ""}" title="{escape(b["rule"])}"><div class="m">{escape(b["mark"])}</div>'
-             f'<div class="n">{escape(b["name"])}</div><div>{escape(b["rule"])}</div><div><b>{escape(b["progress"])}</b></div></div>'
-             for b in items]
-    html(f'<div class="badges">{"".join(cells)}</div>')
+def streak_dots(out, days=10):
+    # One dot per recent recorded day: purple with enough food, coral when food ran out; a dot can be clicked
+    recent = out.tail(days).reset_index(drop=True)
+    data = pd.DataFrame({"i": [f"{i:02d}" for i in range(len(recent))], "Date": recent["Date"],
+                         "Result": np.where(recent["RanOut"], "food ran out", "enough food"),
+                         "What": [f"{d:%a %d %b}: " + ("food ran out" if r else "enough food")
+                                  for d, r in zip(recent["Date"], recent["RanOut"])]})
+    pick = alt.selection_point(name="day", fields=["Date"], on="click", empty=False)
+    return alt.Chart(data).mark_circle(size=230, stroke=INK, strokeWidth=1.5, opacity=1).encode(
+        x=alt.X("i:O", axis=None, scale=alt.Scale(paddingOuter=0.3)), y=alt.value(14),
+        color=alt.Color("Result:N", scale=alt.Scale(domain=["enough food", "food ran out"], range=[PURPLE, CORAL]), legend=None),
+        tooltip=[alt.Tooltip("What:N", title="Day")]).add_params(pick).properties(height=28)
 
 
-def review_svg(rev):
-    # Shareable week-in-review card as a standalone SVG image
-    top = max(rev["daily"]) or 1
-    bars = "".join(f'<rect x="{60 + i * 72}" y="{430 - 120 * v / top:.0f}" width="52" height="{120 * v / top:.0f}" rx="8" '
-                   f'fill="{"#ffb020" if v == top else "#8b5cf6"}" stroke="#1e1033" stroke-width="2"/>'
-                   f'<text x="{86 + i * 72}" y="452" text-anchor="middle" font-size="14" fill="#ddd6fe">{lab}</text>'
-                   for i, (v, lab) in enumerate(zip(rev["daily"], rev["labels"])))
-    b, sh, sc = rev["busiest"], rev["sharpest"], rev["score"]
-    goal = max(round(rev["leftover"] * 0.9 / 500) * 500, 500)
-    font = "font-family=\"Bricolage Grotesque,Segoe UI,Arial,sans-serif\""
-    score = f'{sc["team"]} – {sc["forecast"]}' if sc["team"] + sc["forecast"] + sc["tie"] else "no guesses"
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="540" height="760" viewBox="0 0 540 760">'
-            f'<rect width="540" height="760" rx="32" fill="#1a0b3d"/>'
-            f'<text x="40" y="58" font-size="15" fill="#c4b5fd" letter-spacing="3" {font}>PLATEPLAN · WEEK {rev["monday"]:%V}</text>'
-            f'<text x="40" y="104" font-size="22" fill="#fff" {font}>This week the canteen served</text>'
-            f'<text x="40" y="178" font-size="76" font-weight="800" fill="#ffb020" {font}>{n(rev["sold"])}</text>'
-            f'<text x="40" y="214" font-size="20" fill="#ddd6fe" {font}>meals across {rev["days"]} days · {rev["monday"]:%d %b}</text>'
-            f'<text x="40" y="272" font-size="18" fill="#fff" {font}>Busiest: {b["Date"]:%A}, {n(b["Sold"])} meals</text>'
-            f'{bars}'
-            f'<rect x="30" y="480" width="480" height="104" rx="20" fill="#2e1a5c" stroke="#3b1f73" stroke-width="2"/>'
-            f'<text x="52" y="512" font-size="14" fill="#c4b5fd" letter-spacing="2" {font}>SHARPSHOOTER DAY</text>'
-            f'<text x="52" y="548" font-size="22" fill="#fff" {font}>{sh["Date"]:%A}: off by only {n(rev["sharp_gap"])} meals</text>'
-            f'<text x="52" y="572" font-size="15" fill="#ddd6fe" {font}>{n(sh["Expected"])} forecast, {n(sh["Sold"])} sold</text>'
-            f'<text x="40" y="626" font-size="14" fill="#c4b5fd" letter-spacing="2" {font}>THE SCORECARD</text>'
-            f'<text x="40" y="664" font-size="26" font-weight="800" fill="#fff" {font}>{rev["enough"]} of {rev["days"]}</text>'
-            f'<text x="40" y="686" font-size="13" fill="#ddd6fe" {font}>days with enough food</text>'
-            f'<text x="200" y="664" font-size="26" font-weight="800" fill="#fff" {font}>{n(rev["leftover"])}</text>'
-            f'<text x="200" y="686" font-size="13" fill="#ddd6fe" {font}>meals left over</text>'
-            f'<text x="360" y="664" font-size="26" font-weight="800" fill="#fff" {font}>{score}</text>'
-            f'<text x="360" y="686" font-size="13" fill="#ddd6fe" {font}>team vs forecast</text>'
-            f'<text x="40" y="732" font-size="16" fill="#ffb020" {font}>Next week\'s goal: under {n(goal)} left over</text></svg>')
+def picked_day(event):
+    # The day clicked in a chart drawn with a "day" selection, or None
+    try:
+        value = event.selection["day"][0]["Date"]
+    except (AttributeError, KeyError, IndexError, TypeError):
+        return None
+    # Dates come back as browser-local midnight, so round to the nearest day
+    day = pd.Timestamp(value, unit="ms") if isinstance(value, (int, float)) else pd.Timestamp(value)
+    return (day.tz_localize(None) if day.tzinfo else day).round("D")
+
+
+def tradeoff_chart(frame, level):
+    # Each chance-of-enough-food setting as a point: days food ran out against meals left over; the chosen one stands out
+    data = frame.assign(Label=frame["Setting"].astype(str) + " %", Chosen=frame["Setting"] == level)
+    base = alt.Chart(data).encode(
+        x=alt.X("Days food ran out:Q", title=f"Days food ran out (of {int(data['Days'].iloc[0])})"),
+        y=alt.Y("Meals left over:Q", title="Meals left over", axis=alt.Axis(format="~s")),
+        tooltip=[alt.Tooltip("Label:N", title="Setting"), alt.Tooltip("Days food ran out:Q"),
+                 alt.Tooltip("Meals left over:Q", format=",.0f")])
+    line = base.mark_line(color=LILAC, strokeWidth=2)
+    dots = base.mark_circle(stroke=INK, strokeWidth=1.5, opacity=1).encode(
+        color=alt.condition("datum.Chosen", alt.value(MANGO), alt.value(PURPLE)),
+        size=alt.condition("datum.Chosen", alt.value(260), alt.value(70)))
+    labels = base.mark_text(dx=10, dy=-8, align="left", fontSize=11, color=INK).encode(
+        text="Label:N", opacity=alt.condition("datum.Chosen || datum.Setting % 15 == 5", alt.value(1), alt.value(0)))
+    return alt.layer(line, dots, labels).properties(height=190)
 
 
 def dial(value, top, label, text, lower_better=False):
@@ -522,12 +511,15 @@ def bar_height(bars):
     return 36 * bars
 
 
-def chart(spec, height):
+def chart(spec, height, key=None):
     # Draw a chart at a fixed height in pixels (plot plus title, axis and legend), so it never gets squeezed;
-    # no background of its own, so it sits cleanly on its card
+    # no background of its own, so it sits cleanly on its card. With a key, clicks on the chart's "day" selection are returned
     spec = spec.properties(padding={"top": 0, "left": 0, "right": 6, "bottom": 0})
     spec = spec.configure(background="transparent", autosize=alt.AutoSizeParams(type="fit", contains="padding")).configure_legend(padding=0)
-    st.altair_chart(spec, width="stretch", height=height)
+    if key is None:
+        st.altair_chart(spec, width="stretch", height=height)
+        return None
+    return st.altair_chart(spec, width="stretch", height=height, key=key, on_select="rerun", selection_mode="day")
 
 
 def contribution_chart(contrib, cond, names, title):
@@ -550,13 +542,14 @@ def contribution_chart(contrib, cond, names, title):
         tooltip=["Factor", alt.Tooltip("Meals:Q", format="+,.0f")]).properties(title=title, height=bar_height(len(data)))
 
 
-def sold_vs_forecast(frame, extra=None, domain=None):
-    # Line chart of meals sold and forecast per day, with the likely range as a shaded band when given
+def sold_vs_forecast(frame, extra=None, domain=None, clickable=False):
+    # Line chart of meals sold and forecast per day, with the likely range as a shaded band when given;
+    # when clickable, clicking near a day selects it
     frame = frame.copy()
     if len(frame) <= 31 and domain is None:
         # A few days: one label per day
-        frame["Day"] = frame["Date"].dt.strftime("%a %d %b")
-        x = alt.X("Day:O", sort=list(frame["Day"]), title=None, axis=alt.Axis(labelAngle=0 if len(frame) <= 10 else -45))
+        frame["Day"] = frame["Date"].dt.strftime("%a %d %b" if len(frame) <= 10 else "%d %b")
+        x = alt.X("Day:O", sort=list(frame["Day"]), title=None, axis=alt.Axis(labelAngle=0, labelOverlap=True))
     else:
         scale = alt.Scale(domain=[d.isoformat() for d in domain]) if domain else alt.Undefined
         x = alt.X("Date:T", title=None, scale=scale, axis=alt.Axis(format="%d %b", tickMinStep=86_400_000, labelOverlap=True))
@@ -577,5 +570,10 @@ def sold_vs_forecast(frame, extra=None, domain=None):
         strokeDash=alt.StrokeDash("Series:N", scale=alt.Scale(domain=series, range=[[1, 0], [6, 3], [2, 2]][:len(series)]),
                                   legend=None),
         tooltip=[when, alt.Tooltip("Series:N", title="Line"), alt.Tooltip("Meals:Q", format=",.0f")] + why))
+    if clickable:
+        # Invisible points on the sales line catch clicks near each day
+        layers.append(alt.Chart(frame.reset_index(drop=True)).mark_circle(opacity=0, size=500).encode(
+            x=x, y=alt.Y(f"{series[0]}:Q"), tooltip=[when, alt.Tooltip(f"{series[0]}:Q", format=",.0f")] + why).add_params(
+            alt.selection_point(name="day", fields=["Date"], on="click", nearest=True, empty=False)))
     return alt.layer(*layers).properties(height=300)
 
