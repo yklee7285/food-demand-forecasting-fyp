@@ -1,4 +1,4 @@
-# Food Demand Forecasting System
+# Machine Learning-Based Food Demand Forecast System
 
 Final-year project that forecasts food demand and food waste so that canteens can prepare closer to what is actually needed and waste less food.
 

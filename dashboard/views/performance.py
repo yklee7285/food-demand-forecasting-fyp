@@ -149,7 +149,7 @@ with about:
     q = err.quantile(insights.DEFAULT_LEVEL)
     excess = (err[err > q] - q).mean()
     st.markdown(f"""
-**Project.** Final-year project *Food Demand Forecasting System*: forecast daily meal demand so that a
+**Project.** Final-year project *Machine Learning-Based Food Demand Forecast System*: forecast daily meal demand so that a
 canteen prepares closer to what it sells and wastes less food.
 
 **Data.** Synthetic daily meals sold, Monday to Saturday, {pd.Timestamp(m['train_dates'][0]):%d %b %Y} to {pd.Timestamp(m['test_dates'][1]):%d %b %Y}, generated from
