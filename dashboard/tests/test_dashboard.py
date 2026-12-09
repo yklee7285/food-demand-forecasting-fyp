@@ -400,3 +400,29 @@ def test_model_switch_and_date_range():
     at.switch_page("views/records.py").run()
     at.segmented_control(key="period").set_value("Choose dates").run()
     assert not at.exception
+
+
+@pytest.mark.parametrize("level,adjustment", [(80, 0), (95, -20), (50, 10)])
+def test_walkthrough_adds_up_to_the_plan(level, adjustment):
+    # The cooking-pot steps start at a typical day, pass through the forecast and end exactly at the amount to prepare
+    day = store.current_day()
+    cond = model.conditions(day, store.sales())
+    fc = model.forecast(cond)
+    base, contrib = model.explain(cond)
+    prepare = insights.plan(fc, level / 100, adjustment)
+    steps = insights.plan_steps(fc, base, contrib, cond, prepare, level, adjustment, "Exam week")
+    assert steps[0]["total"] == insights.rnd(base, 10)
+    assert steps[-1]["total"] == prepare == steps[0]["total"] + sum(s["change"] for s in steps)
+    expected = fc * (1 + adjustment / 100)
+    margin = next(s for s in steps if s["kind"] == "margin")
+    assert margin["change"] == prepare - round(expected, -1)
+    assert any(s["kind"] == "special" for s in steps) == bool(adjustment)
+
+
+def test_replay_episodes_cover_every_week():
+    out, _ = play.replay()
+    episode, titles = play.episodes(out)
+    assert sorted(titles) == list(range(1, episode.max() + 1))
+    assert (out.groupby(episode)["Date"].apply(lambda d: d.dt.isocalendar().week.nunique()) == 1).all()
+    line = play.episode_result(out[episode == 1])
+    assert line.startswith("This week so far:") and line.endswith(".")

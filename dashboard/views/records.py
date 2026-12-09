@@ -71,22 +71,24 @@ def upload():
 def day_card(day):
     # One recorded day: how it went, the numbers, the main reasons for its forecast, and its note and ran-out tick
     row = out.loc[out["Date"] == day].iloc[0]
-    st.markdown(f"#### {day:%A %d %B %Y}")
     ui.notice("warning" if row["Unusual"] and not row["Explained"] else "explained" if row["RanOut"] else "ok",
               "How it went:", insights.compare(row))
     prepared = row["Prepared"] if pd.notna(row["Prepared"]) else row["Plan"]
-    ui.tiles([{"value": insights.rnd(row["Expected"], 10), "label": "forecast"},
-              {"value": row["Plan"], "label": "plan"},
-              {"value": prepared, "label": "prepared" if pd.notna(row["Prepared"]) else "prepared (the plan)"},
-              {"value": row["Sold"], "label": "sold"}], animate=False, columns="1fr 1fr 1fr 1fr", flat=True)
     cond = model.conditions(day, store.sales(), period=row["Period"])
     base, contrib = ui.explain(tuple(cond.items()))
-    st.markdown("**Main reasons for the forecast**")
-    ui.chips(play.reason_chips(contrib, cond))
-    note = st.text_input("Note", row["Note"] or "", key=f"dnote_{day.date()}",
-                         placeholder="For example: campus event, heavy rain")
-    ran_out = st.checkbox("Food ran out before closing", bool(row["Ran out"]), key=f"dout_{day.date()}")
-    if st.button("Save changes", type="primary", key="day_save"):
+    paper, side = st.columns([1, 1], gap="large")
+    with paper:
+        ui.receipt(day, [("Forecast", ui.n(insights.rnd(row["Expected"], 10))), ("Plan", ui.n(row["Plan"])),
+                         ("Prepared" if pd.notna(row["Prepared"]) else "Prepared (the plan)", ui.n(prepared)),
+                         ("Sold", ui.n(row["Sold"]))],
+                   ("Left over", ui.n(row["Leftover"])), bool(row["RanOut"]))
+    side.markdown("**Main reasons for the forecast**")
+    with side:
+        ui.chips(play.reason_chips(contrib, cond))
+    note = side.text_input("Note", row["Note"] or "", key=f"dnote_{day.date()}",
+                           placeholder="For example: campus event, heavy rain")
+    ran_out = side.checkbox("Food ran out before closing", bool(row["Ran out"]), key=f"dout_{day.date()}")
+    if side.button("Save changes", type="primary", key="day_save"):
         if note != (row["Note"] or ""):
             store.set_note(day, note)
         if ran_out != bool(row["Ran out"]):
@@ -105,14 +107,16 @@ def open_clicked(event, name):
 out = insights.outcomes(store.load())
 if out.empty:
     ui.header("Results & records", "How the plan is doing")
-    st.info("No days recorded yet. Record the meals sold at the end of the day on the Today's plan page, or add past days "
-            "from a file below.")
+    ui.html(f'<div class="greet">{ui.mascot("sleepy", 70, "Nothing recorded yet")}<div class="bubble">No days recorded yet. '
+            "Record the meals sold at the end of the day on Today's plan, or add past days from a file below, and I'll "
+            "start keeping score.</div></div>")
     with st.container(key="card_upload"):
         st.markdown("#### Add past days from a file")
         upload()
     st.stop()
 
 # ---------- Header with the choice of days ----------
+ui.entrance("records", ["card_streak", "card_check", "card_days", "card_table"])
 h1, h2 = st.columns([5, 4], vertical_alignment="bottom")
 with h1:
     ui.header("Results & records", "How the plan is doing")
@@ -135,19 +139,21 @@ st.caption(f"{rows['Date'].iloc[0]:%a %d %b} to {rows['Date'].iloc[-1]:%a %d %b}
            "would have done over all past days, open Replay of past days.")
 
 # ---------- Streak and the main numbers ----------
-c0, c1, c2, c3 = st.columns([1.4, 1, 1, 1])
-with c0, st.container(key="card_streak"):
-    run, best = play.streak(out), play.best_streak(out)
-    ui.html(f'<div class="stat flat"><div class="label">Streak: days in a row with enough food</div>'
-            f'<div class="value">{run} day{"s" if run != 1 else ""}</div><div class="sub">best {best}'
-            + (" · food ran out on the last day" if not run else "") + '</div></div>')
-    open_clicked(ui.chart(ui.streak_dots(out), 28, key=f"streak_{ss.get('pick_streak', 0)}"), "streak")
-with c1:
-    ui.stat("Days with enough food", f"{s['enough']} of {s['days']}", f"aim: {ss.get('level', 80)} %")
-with c2:
-    ui.stat("Leftover meals", ui.n(s["leftover"]), f"worth about RM {ui.n(s['value'])}")
-with c3:
-    ui.stat("Days food ran out", str(s["ran_out"]), f"of {s['days']} days")
+with st.container(key="bento_records"):
+    c0, c1, c2, c3 = st.columns([1.4, 1, 1, 1])
+    with c0, st.container(key="card_streak"):
+        run, best = play.streak(out), play.best_streak(out)
+        best_tag = '<span class="sticker">Best so far!</span>' if run and run == best else ""
+        ui.html(f'<div class="stat flat"><div class="label">Streak: days in a row with enough food</div>'
+                f'<div class="value">{run} day{"s" if run != 1 else ""}{best_tag}</div><div class="sub">best {best}'
+                + (" · food ran out on the last day" if not run else "") + '</div></div>')
+        open_clicked(ui.chart(ui.streak_dots(out), 28, key=f"streak_{ss.get('pick_streak', 0)}"), "streak")
+    with c1:
+        ui.stat("Days with enough food", f"{s['enough']} of {s['days']}", f"aim: {ss.get('level', 80)} %", icon="plate")
+    with c2:
+        ui.stat("Leftover meals", ui.n(s["leftover"]), f"worth about RM {ui.n(s['value'])}", icon="scraps")
+    with c3:
+        ui.stat("Days food ran out", str(s["ran_out"]), f"of {s['days']} days", icon="pot")
 if s["known_days"]:
     st.caption(f"Cooking the same {ui.n(s['fixed'])} meals every day would have left {ui.n(s['fixed_leftover'])} over on the "
                f"{s['known_days']} days food did not run out (the plan: {ui.n(s['known_leftover'])}), and run out on "
@@ -164,7 +170,10 @@ if len(unusual) > 1:
         ("warning", f"{len(unusual)} unusual days:", f"{days}. Click the day in the chart or calendar to add a note if you "
                                                      "know why, or correct the number if it was typed wrongly.")]
 others = [f for f in found if f[0] != "warning"]
-with st.container(key="card_check"):
+with st.container(key="card_check" if warnings else "card_checkok"):
+    if not warnings:
+        # Nasi peeks over the card when everything is on track
+        ui.html(f'<div class="cameo">{ui.mascot("happy", 54, "All on track")}</div>')
     st.markdown(f"#### Things to check ({len(warnings)})" if warnings else "#### Latest days: all on track")
     st.caption("Checks on the most recent recorded days, whichever days are shown: unusual days, food running out too "
                "often, and whether the forecasts are still as accurate as usual.")

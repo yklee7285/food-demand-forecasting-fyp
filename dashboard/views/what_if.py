@@ -11,6 +11,7 @@ import ui
 LAGS = ["Quantity_last_day", "Quantity_last_two_days", "Quantity_last_week"]
 
 
+ui.entrance("what_if", ["card_conditions", "card_changed"])
 ui.header("What-if", "What if conditions were different?",
           "Change the academic period, the meal price or recent sales and see how the forecast responds.")
 
@@ -43,8 +44,11 @@ if f"{k}_period" not in st.session_state:
 
 
 def preset(name):
-    # Scenario cards: start from the real conditions and change one thing
+    # Scenario cards: start from the real conditions and change one thing; tapping the chosen card again goes back
+    chosen = st.session_state.get(f"{k}_preset")
     reset()
+    if chosen == name:
+        return
     st.session_state[f"{k}_preset"] = name
     if name == "break":
         st.session_state[f"{k}_period"] = "Semester Break"
@@ -56,13 +60,17 @@ def preset(name):
             st.session_state[f"{k}_{c}"] = float(min(max(round(real[c] * f, -1), hist[c].min()), hist[c].max()))
 
 
-st.markdown("#### Play with the day")
+t1, t2 = st.columns([3, 1], vertical_alignment="bottom")
+t1.markdown("#### Try a special")
+t1.caption("Tap a card to see how the forecast would change. Tap it again, or press Back to real conditions, to undo.")
+t2.button("Back to real conditions", key="wi_back", on_click=reset, icon=":material/undo:", width="stretch")
 cards = [("break", "Semester break", "Period set to semester break"), ("price", "Price up RM 2", "Average meal price + RM 2"),
          ("quiet", "Quiet week", "Recent sales 20 % lower"), ("busy", "Busy week", "Recent sales 20 % higher")]
 active = st.session_state.get(f"{k}_preset")
 for col, (name, title, sub) in zip(st.columns(4), cards):
-    col.button(f"**{title}**  \n{sub}", key=f"preset_{name}", on_click=preset, args=(name,), width="stretch",
-               type="primary" if name == active else "secondary", icon=":material/check:" if name == active else None)
+    hint = "*On the menu now ✓*" if name == active else "*Tap to try →*"
+    col.button(f"**{title}**  \n{sub}  \n{hint}", key=f"preset_{name}", on_click=preset, args=(name,), width="stretch",
+               type="primary" if name == active else "secondary")
 
 
 def moved():
@@ -87,14 +95,22 @@ lags = {c: real[c] if abs(v - real[c]) < 1 else v for c, v in lags.items()}
 scenario = dict(real, Academic_Period=period, Price_per_meal=price, **lags)
 real_fc, scen_fc = model.forecast(real), model.forecast(scenario)
 with right:
-    c1, c2, c3 = st.columns(3)
+    c1, c2, c3 = st.container(key="bento_whatif").columns(3)
     with c1:
         ui.stat("Real conditions", ui.n(real_fc), "meals")
+    # When the scenario changes, its number counts from the previous value to the new one
+    before = st.session_state.get("scenario_shown", real_fc)
+    moved = abs(before - scen_fc) >= 1
+    st.session_state["scenario_shown"] = scen_fc
     with c2:
-        ui.stat("Your scenario", ui.n(scen_fc), "meals")
+        ui.stat("Your scenario", ui.n(scen_fc), "meals", count=round(scen_fc) if moved else None, start=round(before))
     with c3:
         diff = round(scen_fc - real_fc)
-        ui.stat("Difference", f"{diff:+,d}" if diff else "0", f"meals ({diff / real_fc:+.1%})" if diff else "meals")
+        arrow = "▲ " if diff > 0 else "▼ " if diff < 0 else ""
+        ui.stat("Difference", f"{arrow}{abs(diff):,d}" if diff else "0",
+                f"meals {'more' if diff > 0 else 'fewer'} ({diff / real_fc:+.1%})".replace("-", "−") if diff else "meals")
+    if moved:
+        ui.count_up()
     with st.container(key="card_changed"):
         st.markdown("#### What changed")
         _, rc = ui.explain(tuple(real.items()))

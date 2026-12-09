@@ -54,6 +54,50 @@ def plan(fc, level=DEFAULT_LEVEL, adjustment=0):
     return int(math.ceil(base * (1 + adjustment / 100) / 10) * 10)
 
 
+PERIOD_NAME = {"Teaching": "Teaching week", "Mid-Semester Break": "Mid-semester break", "Semester Break": "Semester break"}
+SMALL = 50   # factors smaller than this many meals are grouped together in the walkthrough
+
+
+def plan_steps(fc, base, contrib, cond, prepare, level, adjustment=0, note=""):
+    # How the amount to prepare is built, step by step: a typical day, each factor, the forecast, any special-day change
+    # and the safety margin. Running totals are rounded to 10 so they match the plan card; each step's change is the
+    # difference between two running totals, so the changes add up exactly to the amount to prepare
+    day = contrib.get("Weekend_Status", 0.0) + contrib.get("Day_of_Week", 0.0)
+    recent = sum(contrib.get(c, 0.0) for c in ("Quantity_last_day", "Quantity_last_two_days", "Quantity_last_week"))
+    factors = {cond["Day_of_Week"]: day, PERIOD_NAME.get(cond["Academic_Period"], cond["Academic_Period"]):
+               contrib.get("Academic_Period", 0.0), cond["Month"]: contrib.get("Month", 0.0),
+               f"Meal price RM {cond['Price_per_meal']:.2f}": contrib.get("Price_per_meal", 0.0), "Recent sales": recent}
+    big = sorted([(k, v) for k, v in factors.items() if abs(v) >= SMALL], key=lambda kv: -abs(kv[1]))
+    small = sum(v for v in factors.values() if abs(v) < SMALL)
+    raw = [("start", "A typical day", base, f"An average past day starts the pot at about {n(rnd(base, 10))} meals.")]
+    total = base
+    for name, v in big + ([("Small effects", small)] if abs(small) >= 5 else []):
+        total += v
+        raw.append(("add" if v > 0 else "take", name, total, None))
+    expected = fc * (1 + adjustment / 100)
+    raw.append(("forecast", "Forecast", fc, None))
+    if adjustment:
+        raw.append(("special", f"Special day: {note or 'adjusted'}", expected, None))
+    raw.append(("margin", "Safety margin", prepare, None))
+    steps, shown = [], None
+    for kind, label, running, say in raw:
+        now = prepare if kind == "margin" else rnd(running, 10)
+        change = 0 if shown is None else now - shown
+        if say is None:
+            say = {"add": f"{label} adds {n(abs(change))} meals.",
+                   "take": f"{label} takes away {n(abs(change))} meals.",
+                   "forecast": f"That's the forecast: about {n(now)} meals sold.",
+                   "special": f"{label}, so {abs(adjustment)} % {'more' if adjustment > 0 else 'fewer'} customers expected.",
+                   "margin": f"A safety scoop of {n(change)}, so there is enough food on about {level} % of days."}[kind]
+            if kind in ("add", "take") and label == "Small effects":
+                say = f"A few small things {'add' if change >= 0 else 'take away'} {n(abs(change))} meals together."
+        steps.append({"kind": kind, "label": label, "change": int(change), "total": int(now), "say": say})
+        shown = now
+    steps.append({"kind": "total", "label": "Prepare", "change": 0, "total": int(prepare),
+                  "say": f"Prepare {n(prepare)} meals today!"})
+    return steps
+
+
 def reason(fc, base, contrib, cond):
     # One-sentence reason: how far from a typical day and the main causes
     c = contrib.drop(["Weekend_Status", "Day_of_Week"], errors="ignore")
@@ -91,7 +135,7 @@ def past_effect(log, reason):
     # How sales compared with the forecast on earlier days with the same reason: (days, average % difference)
     # Days tagged with the same reason, whether or not the plan was adjusted, leaving out days food ran out (sales then
     # understate demand)
-    ran_out = log["Ran out"].astype(bool) if "Ran out" in log else False
+    ran_out = log["Ran out"].astype(bool) if "Ran out" in log else pd.Series(False, index=log.index)
     same = log[(log["Note"].fillna("").str.split(";").str[0].str.strip().str.lower() == reason.strip().lower()) & ~ran_out]
     if len(same) < 2:
         return len(same), None
@@ -264,19 +308,26 @@ def backtest(level=DEFAULT_LEVEL):
 # ---------- Prep sheet ----------
 
 def prep_sheet(day, period, prepare, fc, lo, hi, why, level, adjustment, note, outlook):
-    # A print-ready A4 page for the kitchen, as HTML
+    # A print-ready A4 page for the kitchen, laid out as an order ticket, as HTML
+    import art
     adj = f"{adjustment:+d} % ({escape(note) or 'no reason given'})" if adjustment else "None"
-    cells = "".join(f"<td><b>{r.Date:%a %d}</b><br>{n(r.Forecast)}</td>" for r in outlook.itertuples())
+    cells = "".join(f'<div class="t"><b>{r.Date:%a %d}</b><span>{n(rnd(r.Forecast, 10))}</span></div>' for r in outlook.itertuples())
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Prep sheet {day:%Y-%m-%d}</title>
-<style>@page{{size:A4;margin:18mm}}body{{font-family:Arial,Helvetica,sans-serif;color:#111;max-width:760px;margin:24px auto}}
-h1{{margin:0;font-size:26px}}.box{{border:2px solid #111;border-radius:10px;padding:20px;margin:22px 0}}
-.big{{font-size:60px;font-weight:700;line-height:1}}table{{border-collapse:collapse;width:100%}}
-td{{border:1px solid #888;padding:8px;font-size:14px}}.lines div{{margin:22px 0}}small{{color:#333}}</style></head><body>
-<div style="border-bottom:2px solid #111;padding-bottom:12px"><div style="font-size:13px;font-weight:700;letter-spacing:.05em">KITCHEN PREP SHEET</div>
-<h1>{day:%A %d %B %Y}</h1><div>{escape(period)}</div></div>
-<div class="box"><div style="font-weight:700">Prepare</div><div class="big">{n(prepare)} meals</div>
-<div style="margin-top:8px">Expected to sell {n(fc)} · most likely between {n(lo)} and {n(hi)} · enough food on about {level:.0%} of days</div></div>
+<style>@page{{size:A4;margin:16mm}}body{{font-family:'Courier New',ui-monospace,monospace;color:#111;max-width:720px;margin:24px auto}}
+.ticket{{border:2px solid #111;padding:22px 26px;position:relative}}
+.head{{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px dashed #111;padding-bottom:12px}}
+.kicker{{font-size:13px;font-weight:700;letter-spacing:.12em}}h1{{margin:4px 0 2px;font-size:24px}}
+.big{{font-family:Arial,Helvetica,sans-serif;font-size:72px;font-weight:800;line-height:1;margin:6px 0}}
+.order{{border-bottom:2px dashed #111;padding:16px 0}}p{{margin:10px 0}}
+.week{{display:flex;gap:10px;margin:8px 0 4px}}.t{{flex:1;border:1.5px solid #111;padding:8px;text-align:center}}
+.t b{{display:block}}.t span{{font-family:Arial,Helvetica,sans-serif;font-size:20px;font-weight:700}}
+.lines div{{margin:22px 0}}small{{color:#333}}</style></head><body><div class="ticket">
+<div class="head"><div><div class="kicker">PLATEPLAN · KITCHEN ORDER</div><h1>{day:%A %d %B %Y}</h1><div>{escape(period)}</div></div>
+{art.nasi("happy", 70)}</div>
+<div class="order"><div class="kicker">PREPARE</div><div class="big">{n(prepare)} meals</div>
+<div>Expected to sell {n(rnd(fc, 10))} · most likely between {n(rnd(lo, 10))} and {n(rnd(hi, 10))} · enough food on about {level:.0%} of days</div></div>
 <p><b>Why:</b> {escape(why)}</p><p><b>Special-day adjustment:</b> {adj}</p>
-<p><b>Rest of the week (rough guide)</b></p><table><tr>{cells}</tr></table>
-<div class="lines"><div>Meals prepared: ____________ &nbsp;&nbsp; Meals sold: ____________</div><div>Checked by: ____________ &nbsp;&nbsp; Notes: ______________________</div></div>
-<small>The plan is a suggestion based on past sales. Demo data: the sales are synthetic.</small></body></html>"""
+<p><b>Next orders (rough guide)</b></p><div class="week">{cells}</div>
+<div class="lines"><div>Meals prepared: ____________ &nbsp;&nbsp; Meals sold: ____________</div>
+<div>Checked by: ____________ &nbsp;&nbsp; Notes: ______________________</div></div>
+<small>The plan is a suggestion based on past sales. Demo data: the sales are synthetic.</small></div></body></html>"""

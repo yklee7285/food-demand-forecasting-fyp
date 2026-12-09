@@ -21,6 +21,7 @@ def past_reasons():
 reasons = past_reasons()
 level = st.session_state.get("level", 80)
 out, events = load(level / 100)
+episode, titles = play.episodes(out)
 last = len(out) - 1
 months = round((out["Date"].iloc[-1] - out["Date"].iloc[0]).days / 30.4)
 ss = st.session_state
@@ -32,19 +33,21 @@ ui.header("Replay of past days", f"{months} months in about a minute",
 
 # ---------- Result over all past days ----------
 back = play.impact(out)
+ui.entrance("replay", ["card_overall"], charts=False)
 with st.container(key="card_overall"):
     st.markdown(f"#### Over all {back['days']} past days")
     st.caption(f"If the canteen had prepared the suggested amount every day, compared with cooking the same "
                f"{ui.n(back['fixed'])} meals every day.")
     ui.tiles([{"value": back["waste_reduction"], "decimals": 1, "suffix": " %", "kind": "big",
-               "label": "less food thrown away",
+               "label": "less food thrown away", "icon": "scraps",
                "sub": f"{ui.n(back['meals_saved'])} fewer meals left over ({ui.n(back['leftover'])} instead of "
                       f"{ui.n(back['fixed_leftover'])})"},
               {"value": back["money_reduction"], "decimals": 1, "suffix": " %", "label": "less money lost on leftovers",
+               "icon": "coin",
                "sub": f"RM {ui.n(back['money_saved'])} at each day's meal price"},
-              {"value": back["ran_out"], "label": "days food ran out", "kind": "gold",
+              {"value": back["ran_out"], "label": "days food ran out", "kind": "gold", "icon": "pot",
                "sub": f"instead of {back['fixed_ran_out']} with the fixed amount"},
-              {"value": back["days"] - back["ran_out"], "label": f"of {back['days']} days with enough food",
+              {"value": back["days"] - back["ran_out"], "label": f"of {back['days']} days with enough food", "icon": "plate",
                "sub": "food ran out on the other days"}],
              animate=not ss.get("tiles_seen"), columns="1.5fr 1fr 1fr 1fr", flat=True)
     ss["tiles_seen"] = True
@@ -69,11 +72,11 @@ ss.setdefault("replay_i", last)
 def toggle():
     if ss.replay_i >= last:
         ss.replay_i = 0
-    ss.playing = not ss.playing
+    ss.playing, ss.finale = not ss.playing, False
 
 
 def restart():
-    ss.replay_i, ss.playing = 0, False
+    ss.replay_i, ss.playing, ss.finale = 0, False, False
 
 
 with st.container(horizontal=True, gap="medium", vertical_alignment="center"):
@@ -86,6 +89,23 @@ with st.container(horizontal=True, gap="medium", vertical_alignment="center"):
 interval, step = SPEEDS[speed or "2 days a second"]
 
 
+def finale():
+    # Closing title card after the replay has played through: the result over all past days, counting up
+    with st.container(key="dark_finale"):
+        ui.html(f'<div class="greet epcard new" style="border:none;padding:0;background:none">{ui.mascot("streak", 90)}<div>'
+                f'<div class="ep">Season finale · {back["days"]} days</div>'
+                '<div class="t">If the canteen had followed the plan</div></div></div>')
+        ui.tiles([{"value": back["waste_reduction"], "decimals": 1, "suffix": " %", "kind": "big", "label": "less food thrown away",
+                   "icon": "scraps",
+                   "sub": f"{ui.n(back['meals_saved'])} fewer meals left over"},
+                  {"value": back["money_saved"], "prefix": "RM ", "label": "less lost on leftovers", "icon": "coin",
+                   "sub": f"{back['money_reduction']:.1f} % less"},
+                  {"value": back["ran_out"], "label": "days food ran out", "kind": "gold", "icon": "pot",
+                   "sub": f"instead of {back['fixed_ran_out']} with the fixed amount"},
+                  {"value": back["days"] - back["ran_out"], "label": f"of {back['days']} days with enough food", "icon": "plate"}],
+                 animate=True, columns="1.5fr 1fr 1fr 1fr", flat=True)
+
+
 @st.fragment(run_every=interval if ss.playing else None)
 def stage():
     # Moves the replay on by one step each tick while playing, then draws the day reached so far
@@ -94,15 +114,25 @@ def stage():
             ss.playing = False
             st.rerun()
         ss.replay_i = min(ss.replay_i + step, last)
+        # Playing through to the last day ends with the finale
+        ss.finale = ss.replay_i >= last
     i = ss.replay_i
     st.select_slider("Day", options=list(range(last + 1)), key="replay_i", label_visibility="collapsed",
-                     format_func=lambda j: f"{out['Date'].iloc[j]:%a %d %b}")
+                     format_func=lambda j: f"Ep {episode.iloc[j]} · {out['Date'].iloc[j]:%a %d %b}")
     now = out.iloc[: i + 1]
     r = now.iloc[-1]
     mood, message = play.mood(now, next_plan="The next day's plan")
+    # Episode title card; it slides in on the first day of each week
+    e = int(episode.iloc[i])
+    week = now[episode.iloc[: i + 1] == e]
+    new = len(week) == 1
+    if ss.get("finale") and i == last:
+        finale()
+    ui.html(f'<div class="epcard{" new" if new else ""}"><div class="ep">Episode {e} of {episode.max()}</div>'
+            f'<div class="t">{titles[e]}</div></div>')
     ui.html(f'<div class="greet">{ui.mascot(mood, 72)}<div><div class="hi">Now showing · day {i + 1} of {len(out)}</div>'
             f'<div class="date" style="font-size:1.7rem">{r["Date"]:%A %d %B}</div>'
-            f'<div class="bubble">{message}</div></div></div>')
+            f'<div class="bubble">{message}<br>{play.episode_result(week)}</div></div></div>')
     left, right = st.columns([2, 1], gap="medium")
     with left, st.container(key="card_replay_chart"):
         st.markdown("#### Meals sold and forecast, drawing day by day")

@@ -110,6 +110,52 @@ def replay(level=insights.DEFAULT_LEVEL):
     return out, events
 
 
+WEEKS = {"Teaching": "A regular teaching week", "Mid-Semester Break": "A quieter mid-semester-break week",
+         "Semester Break": "A quiet semester-break week"}
+STARTS = {"Teaching": "Teaching resumes", "Mid-Semester Break": "The mid-semester break begins",
+          "Semester Break": "The semester break begins"}
+
+
+def episodes(out):
+    # The replay split into episodes of one calendar week (Monday to Saturday), each titled from what happened in it:
+    # a new academic period, an unusual day, a week food ran out more than once, or else the kind of week
+    ep = out["Date"].dt.to_period("W-SUN").rank(method="dense").astype(int)
+    titles, before = {}, None
+    for e, rows in out.groupby(ep):
+        periods = rows["Period"].tolist()
+        starts = [p for k, p in enumerate(periods) if p != (periods[k - 1] if k else before)]
+        ran_out = int(rows["RanOut"].sum())
+        if len(starts) > 1:
+            titles[e] = f"{PERIOD_CHIP.get(starts[0], starts[0])}, then {STARTS.get(starts[-1], starts[-1]).lower()}"
+        elif starts and before is not None:
+            titles[e] = STARTS.get(starts[-1], f"{starts[-1]} begins")
+        elif rows["Unusual"].any():
+            titles[e] = f"An unusual {rows.loc[rows['Unusual'], 'Date'].iloc[0]:%A}"
+        elif ran_out >= 2:
+            titles[e] = f"A tight week: food runs out {'twice' if ran_out == 2 else f'{ran_out} times'}"
+        else:
+            titles[e] = WEEKS.get(periods[-1], f"A {periods[-1].lower()} week")
+        before = periods[-1]
+    return ep, titles
+
+
+def episode_result(rows):
+    # One line on the episode so far against cooking the fixed amount every day, stated either way round
+    fixed = fixed_amount()
+    plan_left, fixed_left = rows["Leftover"].sum(), (fixed - rows["Sold"]).clip(lower=0).sum()
+    plan_out, fixed_out = int(rows["RanOut"].sum()), int((rows["Sold"] >= fixed).sum())
+    diff = fixed_left - plan_left
+    text = (f"This week so far: {insights.n(abs(diff))} {'fewer' if diff >= 0 else 'more'} meals left over than cooking "
+            f"{insights.n(fixed)} every day")
+    if plan_out == 0:
+        text += ", and food never ran out" if diff >= 0 else ", but food never ran out"
+    else:
+        text += f", and food ran out on {plan_out} day{'s' if plan_out > 1 else ''}"
+    if fixed_out:
+        text += f" (the fixed amount would have run out on {fixed_out})"
+    return text + "."
+
+
 # ---------- Reason chips ----------
 
 PERIOD_CHIP = {"Teaching": "Teaching week", "Mid-Semester Break": "Mid-semester break", "Semester Break": "Semester break"}

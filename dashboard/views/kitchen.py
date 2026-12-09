@@ -3,13 +3,15 @@ from datetime import datetime
 
 import streamlit as st
 
+import art
 import insights
 import model
 import play
 import store
 import ui
 
-st.markdown("<style>.stApp{background:#1a0b3d!important;background-image:none!important}"
+st.markdown("<style>.stApp{background-color:#1a0b3d!important;background-image:" + art.doodles("#25104f") + "!important;"
+            "background-size:140px 140px!important}"
             "header[data-testid='stHeader']{display:none}.block-container{padding-top:2rem}"
             "[data-testid='stSidebar'],[data-testid='stSidebarCollapsedControl']{display:none}"
             ".stApp :is(p,h1,h2,h3){color:#fff}.chip{font-size:1.2rem}"
@@ -35,7 +37,7 @@ def board():
 
     t1, t2 = st.columns([3, 1], vertical_alignment="center")
     t1.markdown(f'<div class="kitchen"><div class="lab">PlatePlan · Kitchen display</div>'
-                f'<div class="sub">{day:%A %d %B} · {play.PERIOD_CHIP.get(period, period)}</div></div>', unsafe_allow_html=True)
+                f'<div class="sub">{day:%A %d %B} · {art.tray(period, 40)}{play.PERIOD_CHIP.get(period, period)}</div></div>', unsafe_allow_html=True)
     # The clock only on the real day; the demo shows a day from the sample data
     if day.date() == datetime.now().date():
         t2.markdown(f'<div class="kitchen" style="text-align:right"><div class="num" style="font-size:3rem">{datetime.now():%H:%M}</div></div>',
@@ -43,8 +45,9 @@ def board():
     else:
         t2.markdown('<div class="kitchen" style="text-align:right"><div class="sub">Demo day</div></div>', unsafe_allow_html=True)
     c1, c2 = st.columns([3, 2], gap="large")
-    c1.markdown(f'<div class="kitchen"><div class="lab">Prepare</div><div class="num">{ui.n(prepare)}</div>'
-                f'<div class="sub">meals today</div></div>', unsafe_allow_html=True)
+    c1.markdown(f'<div class="kitchen mission"><div class="lab">Today\'s mission · prepare</div>'
+                f'<div class="num steamy">{ui.STEAM}{ui.n(prepare)}</div><div class="sub">meals today</div></div>',
+                unsafe_allow_html=True)
     with c1:
         # Arrows as well as colours: up raises today's number, down lowers it
         ui.chips([({"up": "▲ ", "down": "▼ "}.get(k, "") + t, k) for t, k in play.reason_chips(contrib, cond)]
@@ -55,10 +58,10 @@ def board():
                 unsafe_allow_html=True)
     rest = model.week_ahead(day, sales, 6, period=period, closed=closed["Date"]).iloc[1:]
     st.markdown('<div class="kitchen"><div class="lab" style="margin-top:1.5rem">Rest of the week</div></div>', unsafe_allow_html=True)
-    cols = st.columns(max(len(rest), 1))
-    for col, r in zip(cols, rest.itertuples()):
-        col.markdown(f'<div class="kday"><div class="d">{r.Date:%a %d}</div><div class="v">{ui.n(round(r.Forecast, -1))}</div></div>',
-                     unsafe_allow_html=True)
+    # The coming days as order tickets clipped to a rail, as orders hang in a kitchen
+    tickets = "".join(f'<div class="ticket"><div class="d">{r.Date:%a %d}</div><div class="v">{ui.n(round(r.Forecast, -1))}</div>'
+                      '<div class="k">meals expected</div></div>' for r in rest.itertuples())
+    st.markdown(f'<div class="rail">{tickets}</div>', unsafe_allow_html=True)
 
 
 board()

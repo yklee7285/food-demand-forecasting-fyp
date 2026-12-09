@@ -10,6 +10,7 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
+import art
 import model
 
 # Colours: purple main colour, mango for targets and things to press, coral only for alerts (food running out, waste),
@@ -20,13 +21,12 @@ DARK, DARK2, PINK, CORAL = "#1a0b3d", "#2e1a5c", "#ff8fab", "#e5484d"
 BLUE, ORANGE = PURPLE, AMBER   # names used by the chart helpers
 
 CSS = """<style>
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&family=Patrick+Hand&display=swap');
 :root{--ink:#1e1033;--pp:#6d28d9;--pp2:#4c1d95;--lilac:#c4b5fd;--lav:#ddd6fe;--mist:#ede9fe;--mango:#ffb020;--butter:#fff1c9;
 --peach:#ffe2cf;--coral:#e5484d;--rose:#ffeceb;--muted:#4b4266;--dark:#1a0b3d}
-.stApp{background-color:#f6f3ff;background-image:radial-gradient(#ddd6fe 1.2px,transparent 1.2px);background-size:22px 22px}
+.stApp{background-color:#f6f3ff;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2244%22%20height%3D%2244%22%20fill%3D%22%23ddd6fe%22%3E%3Cellipse%20cx%3D%229%22%20cy%3D%2210%22%20rx%3D%223.2%22%20ry%3D%221.8%22%20transform%3D%22rotate%28-30%209%2010%29%22/%3E%3Cellipse%20cx%3D%2232%22%20cy%3D%2230%22%20rx%3D%223.2%22%20ry%3D%221.8%22%20transform%3D%22rotate%2825%2032%2030%29%22/%3E%3C/svg%3E");background-size:44px 44px}
 .block-container{max-width:1180px;padding-top:3.2rem}
 h1,h2,h3,.big,.display{font-family:'Bricolage Grotesque','Segoe UI',sans-serif!important;letter-spacing:-.01em}
-.eyebrow{font-size:.78rem;font-weight:700;color:var(--pp);letter-spacing:.08em;text-transform:uppercase;margin-bottom:-.5rem}
 /* Sticker cards: keyed containers named card_*, hero_*, butter_*, dark_* */
 div[class*="st-key-card_"],div[class*="st-key-hero_"],div[class*="st-key-butter_"],div[class*="st-key-dark_"],div[class*="st-key-peach_"],
 [data-testid="stTabPanel"]{border:2px solid var(--ink);border-radius:24px;box-shadow:5px 5px 0 var(--ink);padding:20px;
@@ -39,8 +39,8 @@ div[class*="st-key-card_"],div[class*="st-key-hero_"],div[class*="st-key-butter_
  > [data-testid="stElementContainer"]:last-child :is(p,li):last-child,
 :is(.stat,.tile) > :last-child{text-box:trim-end cap alphabetic}
 :is(.stat,.tile) > :first-child{text-box:trim-start cap alphabetic}
-.ev,.bubble,.notice > div,.kday > div,.greet .hi,.endnote,
-[role="dialog"] h2 p,.badge > :last-child,[data-testid="stAlertContainer"] [data-testid="stMarkdownContainer"] p:last-child,
+.ev,.bubble,.notice > div,.greet .hi,.endnote,
+[role="dialog"] h2 p,[data-testid="stAlertContainer"] [data-testid="stMarkdownContainer"] p:last-child,
 [data-testid="stPopoverBody"] [data-testid="stWidgetLabel"] p{text-box:trim-both cap alphabetic}
 [data-testid="stPopoverBody"]{padding:14px 24px 21px}
 .chips:last-child{margin-bottom:0}
@@ -153,8 +153,6 @@ div[class*="st-key-hero_"] [data-testid="stExpander"] :is(p,span,label,summary,l
 .kitchen .num{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(6rem,13vw,11rem);line-height:.9;color:#fff}
 .kitchen .lab{font-size:1.3rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--lav)}
 .kitchen .sub{font-size:1.4rem;color:var(--lav)}
-.kday{background:#2e1a5c;border:2px solid #3b1f73;border-radius:18px;padding:18px;text-align:center;color:#fff;display:flex;flex-direction:column;gap:12px}
-.kday .d{font-size:1.2rem;line-height:1.2;color:var(--lav)}.kday .v{font-family:'Bricolage Grotesque',sans-serif;font-size:clamp(2.4rem,3.6vw,3.2rem);font-weight:800;line-height:1.1}
 /* Events */
 .events{display:flex;flex-direction:column;gap:6px}
 .ev{border:2px solid var(--ink);border-radius:12px;padding:10px 12px;font-size:.88rem;line-height:1.3;background:#fff}
@@ -196,12 +194,192 @@ div[class*="st-key-card_days"] [data-testid="stElementToolbar"],div[class*="st-k
 @keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 .mascot{animation:bob 3s ease-in-out infinite}.popin{animation:pop .45s ease-out both}
+/* The walkthrough button stands out on the purple plan card */
+div[class*="st-key-open_walkthrough"] button{background:var(--mango)!important;border-width:2px!important;box-shadow:3px 3px 0 var(--ink)}
+div[class*="st-key-open_walkthrough"] button :is(p,span,div){color:var(--ink)!important}
+/* Steam over the plan number */
+.steamy{position:relative;display:inline-block}
+.steamy .steam{position:absolute;left:100%;top:-14px;margin-left:4px;opacity:0;animation:steam 2.6s ease-out .9s 2}
+@keyframes steam{0%{opacity:0;transform:translateY(8px)}35%{opacity:.9}100%{opacity:0;transform:translateY(-10px)}}
+/* Academic-period tray next to the period name */
+.greet .hi .tray,.kitchen .tray{vertical-align:middle;margin-right:8px}
+/* Food doodles behind the greeting card */
+div[class*="st-key-card_greet"]{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22140%22%20height%3D%22140%22%20fill%3D%22none%22%20stroke%3D%22%23ddd6fe%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%3E%3Cellipse%20cx%3D%2220%22%20cy%3D%2222%22%20rx%3D%225%22%20ry%3D%223%22%20transform%3D%22rotate%28-30%2020%2022%29%22/%3E%3Cellipse%20cx%3D%2234%22%20cy%3D%2216%22%20rx%3D%225%22%20ry%3D%223%22%20transform%3D%22rotate%2820%2034%2016%29%22/%3E%3Cpath%20d%3D%22M70%2012%20L104%2040%20M76%208%20L108%2034%22/%3E%3Cpath%20d%3D%22M24%2084%20C30%2070%2048%2070%2052%2082%20C46%2078%2034%2078%2024%2084Z%22/%3E%3Cpath%20d%3D%22M52%2082%20L58%2078%22/%3E%3Cpath%20d%3D%22M92%2090%20H118%20V102%20C118%20110%20112%20114%20105%20114%20C98%20114%2092%20110%2092%20102Z%22/%3E%3Cpath%20d%3D%22M118%2094%20C126%2094%20126%20104%20118%20104%22/%3E%3Cpath%20d%3D%22M100%2084%20C98%2080%20102%2078%20100%2074%20M108%2084%20C106%2080%20110%2078%20108%2074%22/%3E%3Cellipse%20cx%3D%2240%22%20cy%3D%22122%22%20rx%3D%225%22%20ry%3D%223%22%20transform%3D%22rotate%2835%2040%20122%29%22/%3E%3Cellipse%20cx%3D%22128%22%20cy%3D%2262%22%20rx%3D%225%22%20ry%3D%223%22/%3E%3C/svg%3E");background-size:140px 140px}
+/* Rice grains for the streak */
+.grains{display:inline-flex;gap:5px;align-items:center;vertical-align:middle;margin-right:10px}
+.grain{width:12px;height:20px;border-radius:50%;background:var(--pp);border:1.5px solid var(--ink);transform:rotate(25deg)}
+.grain.out{background:var(--coral)}
+.grain.pop{animation:grain .45s ease-out both}
+@keyframes grain{0%{transform:rotate(25deg) scale(0)}70%{transform:rotate(25deg) scale(1.25)}100%{transform:rotate(25deg) scale(1)}}
+.streakline{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-weight:600;margin:-4px 0 2px}
+/* Wok instead of the spinning circle while something is being worked out */
+[data-testid="stSpinnerIcon"],[data-testid="stSpinner"] :is(i,svg){display:none!important}
+[data-testid="stSpinner"] > div{display:flex;align-items:center;gap:10px}
+[data-testid="stSpinner"] > div::before{content:"";width:44px;height:34px;flex:none;background:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NCIgaGVpZ2h0PSIzNCIgdmlld0JveD0iMCAwIDQ0IDM0Ij48ZyBmaWxsPSIjZmZiMDIwIiBzdHJva2U9IiMxZTEwMzMiIHN0cm9rZS13aWR0aD0iMS41Ij48ZWxsaXBzZSBjeD0iMTQiIGN5PSI2IiByeD0iMyIgcnk9IjIiLz48ZWxsaXBzZSBjeD0iMjIiIGN5PSIzIiByeD0iMyIgcnk9IjIiLz48ZWxsaXBzZSBjeD0iMjkiIGN5PSI3IiByeD0iMyIgcnk9IjIiLz48L2c+PHBhdGggZD0iTTQgMTYgSDM0IEMzMyAyNiAyNiAzMSAxOSAzMSBDMTIgMzEgNSAyNiA0IDE2WiIgZmlsbD0iIzZkMjhkOSIgc3Ryb2tlPSIjMWUxMDMzIiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCBkPSJNMzQgMTggSDQzIiBzdHJva2U9IiMxZTEwMzMiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+") no-repeat center/contain;
+ animation:toss .8s ease-in-out infinite;transform-origin:70% 80%}
+@keyframes toss{0%,100%{transform:rotate(0)}50%{transform:rotate(-10deg) translateY(-3px)}}
+/* "Food ran out" stamp in the day pop-up */
+.stamp{display:inline-block;border:3px solid var(--coral);color:var(--coral);border-radius:10px;padding:4px 12px;font-weight:800;
+ letter-spacing:.06em;transform:rotate(-6deg);font-family:'Bricolage Grotesque',sans-serif;animation:stamp .45s cubic-bezier(.2,1.6,.4,1) both;margin:2px 0 8px}
+@keyframes stamp{0%{transform:rotate(-6deg) scale(2.2);opacity:0}100%{transform:rotate(-6deg) scale(1);opacity:1}}
+/* A short pulse when the manager setting changes */
+.pulseA{animation:pulseA .7s ease-out}.pulseB{animation:pulseB .7s ease-out}
+@keyframes pulseA{0%{background:var(--mango)}100%{background:transparent}}
+@keyframes pulseB{0%{background:var(--mango)}100%{background:transparent}}
+.levelnote{border-radius:8px;padding:4px 6px;margin:0 -6px}
+/* Entrance on the first visit to a page: cards slide up, charts draw in from the left; its style block takes no space */
+[data-testid="stElementContainer"]:has(style.entrance){display:none}
+@keyframes slidein{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+/* Replay episodes: a title card when a new week starts */
+.epcard{border:2px solid var(--ink);border-radius:14px;padding:10px 16px;margin:0 0 10px;color:#fff;
+ background:var(--pp) repeating-linear-gradient(115deg,transparent 0 18px,rgba(255,255,255,.09) 18px 22px)}
+.epcard .ep{font-size:.78rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--lav)}
+.epcard .t{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:1.5rem;line-height:1.15}
+.epcard.new{animation:epin .6s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes epin{0%{transform:translateX(-40px) skewX(-8deg);opacity:0}100%{transform:none;opacity:1}}
+/* Training-time race: bars racing to one finish line */
+.race{display:flex;flex-direction:column;gap:10px;margin:4px 0 10px}
+.lane .who{font-size:.8rem;color:var(--muted);font-weight:600;display:flex;justify-content:space-between}
+.lane .track{height:16px;border:1.5px solid var(--ink);border-radius:99px;background:var(--mist);overflow:hidden}
+.lane .bar{height:100%;background:var(--lilac);transform-origin:left;animation:race linear both}
+.lane.win .bar{background:var(--pp)}
+.lane .t{opacity:1;animation:fin .3s ease-out both}
+@keyframes race{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes fin{from{opacity:0}to{opacity:1}}
+/* Rewind after undoing an entry: a short tape-rewind scene over the page; clicks pass through */
+.rewind{position:fixed;inset:0;z-index:999998;pointer-events:none;display:flex;align-items:center;justify-content:center;flex-direction:column;
+ gap:14px;background:rgba(46,26,92,.55) repeating-linear-gradient(0deg,transparent 0 3px,rgba(255,255,255,.07) 3px 4px);
+ animation:rwfade 1.8s ease-in forwards;color:#fff}
+.rewind .rw{font:800 3.4rem 'Bricolage Grotesque',sans-serif;letter-spacing:.06em;animation:rwjit .12s steps(2) infinite}
+.rewind .dates{font:700 1.6rem 'Bricolage Grotesque',sans-serif;display:flex;gap:14px;align-items:center}
+.rewind .dates .old{opacity:.6;text-decoration:line-through}
+.rewind .hand{transform-origin:40px 40px;animation:rwspin .45s linear infinite}
+.rewind .lift{width:14px;height:24px;border-radius:50%;background:var(--pp);border:2px solid #fff;animation:rwlift 1.3s ease-in forwards}
+@keyframes rwfade{0%,70%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes rwspin{to{transform:rotate(-360deg)}}
+@keyframes rwjit{50%{transform:translateX(3px)}}
+@keyframes rwlift{0%{transform:rotate(25deg)}100%{transform:translateY(-120px) rotate(25deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.rewind{display:none}}
+/* Noren: a slim split curtain at the top of each page */
+.noren{display:flex;align-items:center;gap:10px;height:36px;padding:0 16px;margin:0 0 4px;border-top:5px solid var(--ink);
+ border-radius:0 0 10px 10px;color:#fff;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+ background:repeating-linear-gradient(90deg,var(--pp) 0 calc(25% - 3px),#f6f3ff calc(25% - 3px) 25%)}
+.noren span{background:var(--pp);padding:0 10px;margin-left:-10px;line-height:36px}
+/* Week ahead: each bar carries a plate on top; only the height carries the number. The plate is wider than the bar,
+   with a rim and a shallow well, and a shadow where it rests */
+.week .bar{position:relative;margin-top:14px;border-radius:8px 8px 6px 6px}
+.week .bar::before{content:"";position:absolute;left:-6%;right:-6%;top:-11px;height:16px;border:2px solid var(--ink);border-radius:50%;
+ background:#fff;box-shadow:0 3px 0 rgba(30,16,51,.25);z-index:1}
+.week .bar::after{content:"";position:absolute;left:14%;right:14%;top:-7px;height:8px;border-radius:50%;background:#ede9fe;
+ border:1.5px solid #c4b5fd;z-index:2}
+.week .today .bar::after{background:#ddd6fe;border-color:var(--pp)}
+/* Food icons on number cards */
+.ficon{vertical-align:-6px;margin-right:6px;flex:none}
+/* Day receipt */
+.receipt{position:relative;max-width:440px;background:#fffdf7;border:2px solid var(--ink);border-bottom:none;padding:18px 22px 22px;
+ font-family:ui-monospace,'Cascadia Mono','Courier New',monospace;color:var(--ink);margin-bottom:18px}
+.receipt::after{content:"";position:absolute;left:-2px;right:-2px;bottom:-10px;height:10px;
+ background:linear-gradient(135deg,#fffdf7 50%,transparent 50%) 0 0/14px 10px,linear-gradient(225deg,#fffdf7 50%,transparent 50%) 0 0/14px 10px}
+.receipt .top{text-align:center;font-weight:700;letter-spacing:.1em;font-size:.8rem}
+.receipt .when{text-align:center;font-size:.85rem;margin:2px 0 10px}
+.receipt .r{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed #a59bc4;font-size:.95rem}
+.receipt .r.total{border-bottom:none;border-top:2px solid var(--ink);margin-top:6px;padding-top:8px;font-weight:800;font-size:1.05rem}
+.receipt .r b{font-weight:800}
+.receipt .stampx{display:inline-block;margin-top:12px;border:3px solid #15803d;color:#15803d;border-radius:8px;padding:2px 10px;font-weight:800;
+ letter-spacing:.06em;transform:rotate(-6deg);animation:stamp .45s cubic-bezier(.2,1.6,.4,1) .2s both}
+.receipt .stampx.out{border-color:var(--coral);color:var(--coral)}
+/* Notices as Nasi's speech bubbles; alerts get a manga burst */
+.notice{position:relative;margin-left:58px!important;border-width:2px!important}
+.notice::before{content:"";position:absolute;left:-11px;top:50%;margin-top:-8px;border:8px solid transparent;border-right:11px solid var(--ink);border-left:0}
+.notice .who{position:absolute;left:-60px;top:50%;transform:translateY(-50%);width:48px;display:flex;justify-content:center}
+.notice .who .mascot{animation:none}
+.notice .icon{display:none}
+/* What-if scenario cards as chalkboard specials */
+div[class*="st-key-preset_"] button{background:#2f3e36!important;border:4px solid #8a5a2b!important;border-radius:10px!important;box-shadow:none!important}
+div[class*="st-key-preset_"] button :is(p,span,div){color:#f5f1e6!important;font-family:'Patrick Hand','Segoe Print','Comic Sans MS',cursive!important;font-size:1.05rem}
+div[class*="st-key-preset_"] button p strong{color:#ffd166!important;font-size:1.2rem}
+div[class*="st-key-preset_"] button::before{content:"Today's special";position:absolute;top:4px;left:10px;font-size:.65rem;letter-spacing:.12em;
+ text-transform:uppercase;color:#cfe3d4;font-family:Inter,sans-serif}
+div[class*="st-key-preset_"] button{position:relative;padding-top:20px!important}
+div[class*="st-key-preset_"] [data-testid="stBaseButton-primary"]{border-color:var(--mango)!important;outline:3px solid var(--mango)}
+/* Kitchen display: rest of the week as order tickets on a rail */
+.rail{border-top:9px solid #a59bc4;border-radius:4px;display:flex;gap:18px;padding:0 8px;margin-top:6px}
+.ticket{flex:1;position:relative;background:#fffdf7;color:var(--ink);text-align:center;padding:18px 8px 16px;margin-bottom:12px;
+ font-family:ui-monospace,'Cascadia Mono','Courier New',monospace}
+.ticket:nth-child(odd){transform:rotate(-1.2deg)}.ticket:nth-child(even){transform:rotate(1deg)}
+.ticket::before{content:"";position:absolute;top:-6px;left:50%;width:34px;height:12px;margin-left:-17px;background:#6b6b6b;border-radius:3px}
+.ticket::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:10px;
+ background:linear-gradient(135deg,#fffdf7 50%,transparent 50%) 0 0/14px 10px,linear-gradient(225deg,#fffdf7 50%,transparent 50%) 0 0/14px 10px}
+.ticket .d{font-size:1.1rem;font-weight:700}.ticket .v{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(2.2rem,3.4vw,3rem);line-height:1.1}
+.ticket .k{font-size:.8rem;color:#4b4266}
+/* Card name tags: the heading sits on a label that overlaps the card's top edge, with a food icon */
+div[class*="st-key-card_"] h4,div.st-key-card_table h3{display:inline-flex!important;align-items:center;gap:8px;background:#fff;
+ border:2px solid var(--ink);border-radius:999px;padding:7px 16px 7px 10px!important;font-size:1.1rem!important;box-shadow:2px 2px 0 var(--ink);
+ margin:0 0 6px -4px!important;position:relative;z-index:2}
+div.st-key-card_days h4,div.st-key-card_replay_chart h4,div.st-key-card_table h3{background:var(--mist)}
+div[class*="st-key-card_"] :is(h3,h4)::before,div[class*="st-key-card_ro"] .stat.flat .label::before{content:"";width:24px;height:24px;flex:none;
+ background:center/contain no-repeat;display:inline-block}
+div[class*="st-key-card_"]{overflow:visible!important}
+div[class*="st-key-card_ro"] .stat.flat .label{display:flex;align-items:center;gap:8px;font-size:.95rem}
+/* Bento box: a row of number cards becomes one box with coloured compartments */
+div[class*="st-key-bento_"]{background:#8a5a2b;border:3px solid var(--ink);border-radius:20px;padding:10px;box-shadow:5px 5px 0 var(--ink);margin-bottom:6px}
+div[class*="st-key-bento_"] [data-testid="stHorizontalBlock"]{gap:10px!important}
+div[class*="st-key-bento_"] :is(.stat:not(.flat),div[class*="st-key-card_"]){border:2px solid #5c3a1a!important;box-shadow:inset 0 2px 0 rgba(0,0,0,.08)!important;
+ border-radius:12px!important;margin-bottom:0!important}
+div[class*="st-key-bento_"] .stat:not(.flat){height:100%!important}
+div[class*="st-key-bento_"] [data-testid="stColumn"]:nth-child(4n+1) .stat:not(.flat){background:#fffdf7}
+div[class*="st-key-bento_"] [data-testid="stColumn"]:nth-child(4n+2) .stat{background:#fff1c9}
+div[class*="st-key-bento_"] [data-testid="stColumn"]:nth-child(4n+3) .stat{background:#e4f4e0}
+div[class*="st-key-bento_"] [data-testid="stColumn"]:nth-child(4n) .stat{background:#ede9fe}
+/* Stickers and Nasi peeking over a card */
+.sticker{display:inline-block;background:var(--mango);color:var(--ink);border:2px solid var(--ink);border-radius:6px;padding:1px 7px;
+ font-size:.7rem;font-weight:800;letter-spacing:.04em;transform:rotate(-7deg);box-shadow:2px 2px 0 var(--ink);margin-left:6px;vertical-align:middle}
+.cameo{position:absolute;top:-30px;right:26px;z-index:3;pointer-events:none}
+.cameo .mascot{animation:peek .6s cubic-bezier(.2,1.4,.4,1) .4s both}
+@keyframes peek{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+div.st-key-card_checkok{position:relative}
+/* Chalkboard specials feel pressable */
+div[class*="st-key-preset_"] button{transition:transform .12s,box-shadow .12s!important}
+div[class*="st-key-preset_"] button:hover{transform:translate(-2px,-3px);box-shadow:4px 5px 0 var(--mango)!important}
+div[class*="st-key-preset_"] button:active{transform:translate(1px,1px);box-shadow:none!important}
+div[class*="st-key-preset_"] button p em{color:#cfe3d4!important;font-style:normal;font-size:.85rem;font-family:Inter,sans-serif!important}
+/* Kitchen display mission screen */
+.mission{border:3px solid var(--mango);border-radius:22px;padding:18px 22px;
+ background:repeating-linear-gradient(115deg,transparent 0 26px,rgba(255,176,32,.07) 26px 32px)}
+.mission .lab{color:var(--mango)!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.confetti{display:none}}
 </style>"""
 
 
+# Each kind of card gets a food colour and a name-tag icon: explains why (egg yolk), looks ahead (pandan), staff type
+# something in (teh tarik), results (lavender), charts and tables (white, with a gingham strip on chart cards)
+BUTTER, PANDAN, TEH, LAV2, PLAIN = "#fff4d6", "#e4f4e0", "#f6ead9", "#f1ecff", "#ffffff"
+CARD_KINDS = {"why": (BUTTER, "why"), "changed": (BUTTER, "why"), "events": (BUTTER, "scroll"), "intro": (BUTTER, "book"),
+              "week": (PANDAN, "bento"), "record": (TEH, "bell"), "conditions": (TEH, "ladle"), "upload": (TEH, "tray"),
+              "streak": (LAV2, None), "checkok": (LAV2, "plate"), "check": (LAV2, "burst"), "overall": (LAV2, "plate"),
+              "days": (PLAIN, "plate"), "replay_chart": (PLAIN, "plate"), "table": (PLAIN, "receipt"),
+              "ro1": ("#ffedd5", "flame"), "ro2": (PANDAN, "bowls"), "ro3": ("#e0efff", "recipe")}
+
+
+def card_css():
+    # Colours, name tags and icons for the cards, plus the bento-box rows of number cards
+    rules = []
+    for key, (colour, icon) in CARD_KINDS.items():
+        # A key that starts another key (check / checkok) is matched exactly by its last part
+        sel = f'div.st-key-card_{key}'
+        rules.append(f"{sel}{{background-color:{colour}!important}}")
+        if icon:
+            rules.append(f"{sel} :is(h3,h4)::before,{sel} .stat.flat .label::before{{background-image:{art.tag_url(icon)}}}")
+    rules.append(f'div.st-key-card_days,div.st-key-card_replay_chart{{background-image:repeating-linear-gradient(90deg,rgba(109,40,217,.28) 0 9px,'
+                 f'transparent 9px 18px),repeating-linear-gradient(0deg,rgba(109,40,217,.28) 0 7px,transparent 7px 14px)!important;'
+                 f'background-size:100% 14px!important;background-repeat:no-repeat!important;padding-top:34px!important}}')
+    return "<style>" + "".join(rules) + "</style>"
+
+
 def style():
     st.markdown(CSS, unsafe_allow_html=True)
+    st.markdown(card_css(), unsafe_allow_html=True)
 
 
 def html(markup):
@@ -214,7 +392,7 @@ def n(v):
 
 
 def header(eyebrow, title, sub=None):
-    st.markdown(f'<div class="eyebrow">{escape(eyebrow)}</div>', unsafe_allow_html=True)
+    html(art.noren(eyebrow))
     st.title(title, anchor=False)
     if sub:
         st.caption(sub)
@@ -225,14 +403,24 @@ def hero(label, value, sub):
          f'<div class="sub">{escape(sub)}</div></div>')
 
 
-def stat(label, value, sub=""):
-    html(f'<div class="stat"><div class="label">{escape(label)}</div><div class="value">{escape(value)}</div>'
+def stat(label, value, sub="", count=None, start=0, prefix="", icon=None):
+    # A number card; with count, the number counts from start to count (see count_up)
+    attrs = (f' data-count="{count}" data-from="{start}" data-dec="0" data-pre="{escape(prefix)}" data-suf=""'
+             if count is not None else "")
+    html(f'<div class="stat"><div class="label">{art.icon(icon) if icon else ""}{escape(label)}</div><div class="value"{attrs}>{escape(value)}</div>'
          + (f'<div class="sub">{escape(sub)}</div>' if sub else "") + "</div>")
 
 
+BURST = ('<svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><polygon points="22,1 27,13 40,8 32,19 43,25 30,27 32,41 '
+         '22,32 12,41 14,27 1,25 12,19 4,8 17,13" fill="#e5484d" stroke="#1e1033" stroke-width="2"/><text x="22" y="29" '
+         'font-size="18" font-weight="800" text-anchor="middle" fill="#fff" font-family="Inter,sans-serif">!</text></svg>')
+
+
 def notice(kind, title, text):
+    # A speech bubble from Nasi; alerts come from a manga-style burst instead
+    who = BURST if kind == "warning" else mascot("worried" if kind == "explained" else "happy", 44)
     icon = {"warning": "!", "explained": "i"}.get(kind, "✓")
-    html(f'<div class="notice {kind}"><span class="icon" aria-hidden="true">{icon}</span>'
+    html(f'<div class="notice {kind}"><span class="who">{who}</span><span class="icon" aria-hidden="true">{icon}</span>'
          f'<div><b>{escape(title)}</b> {escape(text)}</div></div>')
 
 
@@ -249,44 +437,21 @@ def explain(cond_items):
 
 # ---------- Mascot ----------
 
-def mascot(mood="hello", size=96):
-    # Nasi, a rice bowl with a face; moods: hello (waving), happy, okay, worried
-    eyes = ('<path d="M41 50 q6 -7 12 0 M67 50 q6 -7 12 0" stroke="#1e1033" stroke-width="3.5" fill="none" stroke-linecap="round"/>'
-            if mood == "happy" else '<circle cx="47" cy="49" r="4.5" fill="#1e1033"/><circle cx="73" cy="49" r="4.5" fill="#1e1033"/>'
-            '<circle cx="48.5" cy="47.5" r="1.4" fill="#fff"/><circle cx="74.5" cy="47.5" r="1.4" fill="#fff"/>')
-    mouth = {"hello": '<path d="M52 56 q8 9 16 0 z" fill="#1e1033"/>',
-             "happy": '<path d="M49 55 q11 13 22 0 z" fill="#1e1033"/><path d="M55 60 q5 3 10 0" stroke="#ff8fab" stroke-width="3" fill="none"/>',
-             "okay": '<path d="M53 57 q7 5 14 0" stroke="#1e1033" stroke-width="3" fill="none" stroke-linecap="round"/>',
-             "worried": '<path d="M53 60 q7 -6 14 0" stroke="#1e1033" stroke-width="3" fill="none" stroke-linecap="round"/>'}[mood]
-    extra = {"hello": '<path d="M104 62 q8 -10 6 -22" stroke="#1e1033" stroke-width="3" fill="none" stroke-linecap="round"/>'
-                      '<circle cx="110" cy="37" r="6" fill="#fff" stroke="#1e1033" stroke-width="3"/>',
-             "happy": '<path d="M14 22 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" fill="#ffb020" stroke="#1e1033" stroke-width="2"/>'
-                      '<path d="M100 14 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" fill="#ffb020" stroke="#1e1033" stroke-width="2"/>',
-             "okay": "",
-             "worried": '<path d="M40 41 l10 3 M80 41 l-10 3" stroke="#1e1033" stroke-width="3" stroke-linecap="round"/>'
-                        '<path d="M92 30 q5 8 0 11 q-5 -3 0 -11z" fill="#8ecae6" stroke="#1e1033" stroke-width="2"/>'}[mood]
-    return (f'<svg class="mascot" width="{size}" height="{size}" viewBox="0 0 120 120" role="img" aria-label="Nasi the rice bowl, {mood}">'
-            '<ellipse cx="60" cy="112" rx="34" ry="5" fill="#1e1033" opacity=".15"/>'
-            '<path d="M20 64 C20 26 100 26 100 64 Z" fill="#fff" stroke="#1e1033" stroke-width="3"/>'
-            '<ellipse cx="44" cy="35" rx="3" ry="1.6" fill="#ede9fe"/><ellipse cx="62" cy="31" rx="3" ry="1.6" fill="#ede9fe"/>'
-            '<ellipse cx="78" cy="37" rx="3" ry="1.6" fill="#ede9fe"/>'
-            f'<circle cx="38" cy="57" r="4.5" fill="#ff8fab" opacity=".7"/><circle cx="82" cy="57" r="4.5" fill="#ff8fab" opacity=".7"/>{eyes}{mouth}'
-            '<path d="M12 64 H108 C106 90 88 106 60 106 C32 106 14 90 12 64 Z" fill="#6d28d9" stroke="#1e1033" stroke-width="3"/>'
-            '<path d="M18 76 Q60 86 102 76" stroke="#ffb020" stroke-width="5" fill="none"/>'
-            f'<rect x="44" y="104" width="32" height="7" rx="3" fill="#4c1d95" stroke="#1e1033" stroke-width="3"/>{extra}</svg>')
+def mascot(mood="hello", size=96, title=""):
+    # Nasi the chef rice ball; moods: hello, happy, okay, worried, sleepy, streak
+    return art.nasi(mood, size, title)
 
 
 def mascot_img(mood, size=96):
     # The mascot as an image, for places where inline drawings are not kept
-    svg = mascot(mood, size).replace('class="mascot" ', 'xmlns="http://www.w3.org/2000/svg" ')
-    return f'<img class="mascot" alt="Nasi the rice bowl" width="{size}" src="data:image/svg+xml;base64,{base64.b64encode(svg.encode()).decode()}">'
+    return art.nasi_img(mood, size)
 
 
 def greeting(day, period, mood, message, tags, with_mascot=True):
     # Date and academic period of the day being planned (the demo day, not the real date), with an optional message
     face = mascot(mood, 104) if with_mascot else ""
     bubble = f'<div class="bubble">{escape(message)}</div>' if message else ""
-    html(f'<div class="greet popin">{face}<div><div class="hi">{escape(period or "")}</div>'
+    html(f'<div class="greet popin">{face}<div><div class="hi">{art.tray(period, 30) if period else ""}{escape(period or "")}</div>'
          f'<div class="date">{day:%A %d %B %Y}</div>{bubble}</div></div>')
     if tags:
         chips(tags)
@@ -320,17 +485,26 @@ def plate(prepare, expected, lo, hi):
             f'font-family="Bricolage Grotesque,Segoe UI,sans-serif">{n(round(expected, -1))}</text></svg>')
 
 
-def prepare_card(prepare, expected, lo, hi, level):
+STEAM = ('<svg class="steam" width="70" height="34" viewBox="0 0 70 34" aria-hidden="true" fill="none" stroke="#ddd6fe" '
+         'stroke-width="3" stroke-linecap="round"><path d="M15 32 C8 24 22 18 15 6"/><path d="M35 30 C28 22 42 16 35 2"/>'
+         '<path d="M55 32 C48 24 62 18 55 6"/></svg>')
+
+
+def prepare_card(prepare, expected, lo, hi, level, animate=False):
     # The amount to prepare, and how it is built: expected sales plus a safety margin for the chosen chance of enough food
     margin = prepare - round(expected, -1)
+    count = f' data-count="{prepare}" data-dec="0" data-pre="" data-suf=""' if animate else ""
     key = ('<div class="gkey"><span><i class="kd"></i>prepare</span><span><i class="kt"></i>expected</span>'
            '<span><i class="kb"></i>likely range</span></div>')
     html(f'<div class="prep popin"><div>{plate(prepare, expected, lo, hi)}{key}</div><div><div class="lab">Prepare today</div>'
-         f'<div class="num">{n(prepare)}</div><div class="sub">meals</div></div></div>'
+         f'<div class="num steamy">{STEAM}<span{count}>'
+         f'{n(prepare)}</span></div><div class="sub">meals</div></div></div>'
          f'<div class="calc"><span>Expected to sell <b>{n(round(expected, -1))}</b></span><span>{"+" if margin >= 0 else "−"}</span>'
          f'<span>safety margin <b>{n(abs(margin))}</b></span></div>'
          f'<div class="sub" style="color:#fff;font-size:.9rem">The margin gives enough food on about {level} % of days. '
          f'Sales will most likely be between <b>{n(round(lo, -1))}</b> and <b>{n(round(hi, -1))}</b>.</div>')
+    if animate:
+        count_up()
 
 
 def outlook(frame, today, reasons=None):
@@ -340,7 +514,8 @@ def outlook(frame, today, reasons=None):
     cols = []
     for r in frame.itertuples():
         cls = "col today" if r.Date == today else "col"
-        tag = "today" if r.Date == today else {"Mid-Semester Break": "Mid-sem break", "Semester Break": "Sem break"}.get(r.Period, r.Period)
+        tag = "" if r.Date == today else {"Mid-Semester Break": "Mid-sem break", "Semester Break": "Sem break"}.get(r.Period, r.Period)
+        label = escape(tag) if tag else '<span class="sticker">Today</span>'
         lo, hi = insights.likely_range(r.Forecast)
         why = (reasons or {}).get(r.Date)
         tip = (f'<div class="tip" role="tooltip"><b>{r.Date:%A %d %b}</b><br>Expected {n(round(r.Forecast, -1))}<br>'
@@ -348,7 +523,7 @@ def outlook(frame, today, reasons=None):
                + (f"Why: {escape(why)}" if why else "Reasons are on their way...") + "</div>")
         cols.append(f'<div class="{cls}" tabindex="0">{tip}<div class="v">{n(round(r.Forecast, -1))}</div>'
                     f'<div class="bar" style="height:{max(r.Forecast / top, 0.05) * 130:.0f}px"></div>'
-                    f'<div class="d"><b>{r.Date:%a %d}</b><br>{escape(tag)}</div></div>')
+                    f'<div class="d"><b>{r.Date:%a %d}</b><br>{label}</div></div>')
     html(f'<div class="week">{"".join(cols)}</div>')
 
 
@@ -360,24 +535,83 @@ def tiles(items, animate=True, columns=None, flat=False):
     cells = []
     for i, t in enumerate(items):
         shown = f"{t.get('prefix', '')}{t['value']:,.{t.get('decimals', 0)}f}{t.get('suffix', '')}" if t["value"] is not None else "–"
-        attrs = (f' data-count="{t["value"]}" data-dec="{t.get("decimals", 0)}" data-pre="{escape(t.get("prefix", ""))}"'
-                 f' data-suf="{escape(t.get("suffix", ""))}"') if animate and t["value"] is not None and not t.get("static") else ""
+        # Spaces in the prefix and suffix are sent as "~" and put back by the counter, so they are not lost on the page
+        keep = lambda text: escape(text).replace(" ", "~")
+        attrs = (f' data-count="{t["value"]}" data-dec="{t.get("decimals", 0)}" data-pre="{keep(t.get("prefix", ""))}"'
+                 f' data-suf="{keep(t.get("suffix", ""))}"') if animate and t["value"] is not None and not t.get("static") else ""
         cells.append(f'<div class="tile {t.get("kind", "")}"><div class="v"{attrs}>{escape(shown)}</div>'
-                     f'<div class="l">{escape(t["label"])}</div>' + (f'<div class="s">{escape(t["sub"])}</div>' if t.get("sub") else "") +
+                     f'<div class="l">{art.icon_img(t["icon"]) if t.get("icon") else ""}{escape(t["label"])}</div>' + (f'<div class="s">{escape(t["sub"])}</div>' if t.get("sub") else "") +
                      f'{mascot_img(t["art"], 110) if t.get("art") else ""}</div>')
     grid = f' style="grid-template-columns:{columns}"' if columns else ""
     st.html(f'<div class="tilewrap"><div class="tiles{" flat" if flat else ""}"{grid}>{"".join(cells)}</div></div>')
     if animate:
-        # A hidden helper frame counts the numbers up on the page, unless the viewer prefers less motion
-        components.html("""<script>
+        count_up()
+
+
+def count_up():
+    # A hidden helper frame counts numbers marked with data-count up on the page, unless the viewer prefers less motion
+    # A new run number each time, so the helper frame is reloaded and runs again
+    st.session_state["count_runs"] = st.session_state.get("count_runs", 0) + 1
+    components.html("""<script>var run_no=""" + str(st.session_state["count_runs"]) + """;
 var w=window.parent,doc=w.document;
 function run(){if(w.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
 doc.querySelectorAll('[data-count]:not([data-done])').forEach(function(el){
- el.setAttribute('data-done','1');var end=parseFloat(el.dataset.count),dec=+el.dataset.dec,t0=null;
- function f(v){return el.dataset.pre+v.toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec})+el.dataset.suf;}
- function step(t){if(!t0)t0=t;var p=Math.min((t-t0)/1200,1);el.textContent=f(end*(1-Math.pow(1-p,3)));if(p<1)w.requestAnimationFrame(step);}
+ el.setAttribute('data-done','1');var end=parseFloat(el.dataset.count),start=parseFloat(el.dataset.from||0),dec=+el.dataset.dec,t0=null;
+ var pre=el.dataset.pre.replace(/~/g,'\u00a0'),suf=el.dataset.suf.replace(/~/g,'\u00a0');
+ function f(v){return pre+v.toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec})+suf;}
+ function step(t){if(!t0)t0=t;var p=Math.min((t-t0)/1200,1);el.textContent=f(start+(end-start)*(1-Math.pow(1-p,3)));if(p<1)w.requestAnimationFrame(step);}
  w.requestAnimationFrame(step);});}
 setTimeout(run,150);</script>""", height=0)
+
+
+def entrance(page, keys, charts=True):
+    # On the first visit to a page in a session, its cards slide up one after another and its charts draw in from the
+    # left; later reruns of the page are not animated
+    seen = st.session_state.setdefault("entered", set())
+    if page in seen:
+        return
+    seen.add(page)
+    rules = "".join(f'div[class*="st-key-{k}"]{{animation:slidein .5s ease-out {i * 0.08:.2f}s both}}' for i, k in enumerate(keys))
+    if charts:
+        rules += '[data-testid="stVegaLiteChart"]{animation:wipe 1s ease-out .3s both}'
+    html(f'<style class="entrance">{rules}</style>')
+
+
+def race(lanes, animate=True, seconds=2.6):
+    # Bars racing to the same finish line; the slowest takes the given seconds and the others finish in proportion to
+    # their time. lanes: (name, time in seconds, winner) tuples
+    slow = max(t for _, t, _ in lanes)
+    rows = []
+    for name, t, win in lanes:
+        d = seconds * t / slow
+        timing = f' style="animation-duration:{d:.2f}s"' if animate else ' style="animation:none"'
+        label = f'style="animation-delay:{d:.2f}s"' if animate else 'style="animation:none"'
+        rows.append(f'<div class="lane{" win" if win else ""}"><div class="who"><span>{escape(name)}</span>'
+                    f'<span class="t" {label}>{t:.1f} s</span></div><div class="track"><div class="bar"{timing}></div></div></div>')
+    html(f'<div class="race" role="img" aria-label="Training time race">{"".join(rows)}</div>')
+
+
+def rewind(before, after):
+    # Tape-rewind scene after an entry is undone: the clock spins backwards and the date steps back from before to after
+    clock = ('<svg width="80" height="80" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" fill="none" '
+             'stroke="#fff" stroke-width="4"/><line class="hand" x1="40" y1="40" x2="40" y2="14" stroke="#ffb020" stroke-width="5" '
+             'stroke-linecap="round"/><circle cx="40" cy="40" r="4" fill="#fff"/></svg>')
+    html(f'<div class="rewind" role="status" aria-label="Rewound to {after:%a %d %b}">{clock}<div class="rw">◀◀ Rewind</div>'
+         f'<div class="dates"><span class="old">{before:%a %d %b}</span><span>→</span><span>{after:%a %d %b}</span></div>'
+         '<span class="lift"></span></div>')
+
+
+def receipt(day, rows, total, ran_out):
+    # A kitchen receipt for one recorded day: rows of (label, number) above a total line and a stamp
+    lines = "".join(f'<div class="r"><span>{escape(k)}</span><b>{escape(v)}</b></div>' for k, v in rows)
+    stamp = ('<span class="stampx out">Food ran out ✕</span>' if ran_out else '<span class="stampx">Enough food ✓</span>')
+    html(f'<div class="receipt"><div class="top">PlatePlan · day receipt</div><div class="when">{day:%A %d %B %Y}</div>{lines}'
+         f'<div class="r total"><span>{escape(total[0])}</span><b>{escape(total[1])}</b></div>{stamp}</div>')
+
+
+def stamp(text):
+    # A rubber-stamp label that lands with a thump
+    html(f'<div class="stamp">{escape(text)} ✕</div>')
 
 
 LEFTOVER_BINS = [(300, "under 300", MIST), (600, "300–600", LILAC), (900, "600–900", "#8b5cf6"), (math.inf, "over 900", "#4c1d95")]
@@ -437,14 +671,15 @@ def heatmap(out, closed=(), today=None, end=None, min_weeks=8):
 
 
 def streak_dots(out, days=10):
-    # One dot per recent recorded day: purple with enough food, coral when food ran out; a dot can be clicked
+    # One rice grain per recent recorded day: purple with enough food, coral when food ran out; a grain can be clicked
     recent = out.tail(days).reset_index(drop=True)
     data = pd.DataFrame({"i": [f"{i:02d}" for i in range(len(recent))], "Date": recent["Date"],
                          "Result": np.where(recent["RanOut"], "food ran out", "enough food"),
                          "What": [f"{d:%a %d %b}: " + ("food ran out" if r else "enough food")
                                   for d, r in zip(recent["Date"], recent["RanOut"])]})
     pick = alt.selection_point(name="day", fields=["Date"], on="click", empty=False)
-    return alt.Chart(data).mark_circle(size=230, stroke=INK, strokeWidth=1.5, opacity=1).encode(
+    grain = "M0,-1 C0.62,-1 0.62,1 0,1 C-0.62,1 -0.62,-1 0,-1 Z"
+    return alt.Chart(data).mark_point(shape=grain, size=300, angle=25, filled=True, stroke=INK, strokeWidth=1.5, opacity=1).encode(
         x=alt.X("i:O", axis=None, scale=alt.Scale(paddingOuter=0.3)), y=alt.value(14),
         color=alt.Color("Result:N", scale=alt.Scale(domain=["enough food", "food ran out"], range=[PURPLE, CORAL]), legend=None),
         tooltip=[alt.Tooltip("What:N", title="Day")]).add_params(pick).properties(height=28)

@@ -12,17 +12,17 @@ import store  # noqa: E402
 import ui  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-st.set_page_config(page_title="PlatePlan", page_icon=str(HERE / "assets" / "icon.svg"), layout="wide",
+st.set_page_config(page_title="PlatePlan · Canteen meal forecast", page_icon=str(HERE / "assets" / "icon.svg"), layout="wide",
                    initial_sidebar_state="collapsed")
 ui.style()
 st.logo(str(HERE / "assets" / "logo.svg"), icon_image=str(HERE / "assets" / "icon.svg"), size="large")
 
-pages = [st.Page("views/today.py", title="Today's plan", icon=":material/restaurant:", default=True),
-         st.Page("views/records.py", title="Results & records", icon=":material/eco:"),
-         st.Page("views/what_if.py", title="What-if", icon=":material/tune:"),
-         st.Page("views/replay.py", title="Replay of past days", icon=":material/play_circle:"),
-         st.Page("views/performance.py", title="Model performance", icon=":material/insights:"),
-         st.Page("views/kitchen.py", title="Kitchen display", icon=":material/tv:", visibility="hidden")]
+pages = [st.Page("views/today.py", title="Today's plan", icon=":material/rice_bowl:", default=True),
+         st.Page("views/records.py", title="Results & records", icon=":material/set_meal:"),
+         st.Page("views/what_if.py", title="What-if", icon=":material/soup_kitchen:"),
+         st.Page("views/replay.py", title="Replay of past days", icon=":material/bento:"),
+         st.Page("views/performance.py", title="Model performance", icon=":material/scale:"),
+         st.Page("views/kitchen.py", title="Kitchen display", icon=":material/skillet:", visibility="hidden")]
 nav = st.navigation(pages, position="top")
 
 with st.sidebar:

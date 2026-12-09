@@ -21,27 +21,34 @@ ui.header("Model performance", "How good is the model?",
           "the model never saw in training. "
           "All figures come from the final run of notebooks/synthetic_canteen/canteen_methodology_improved.ipynb.")
 
-c1, c2, c3, c4 = st.columns(4)
-with c1:
-    ui.stat("Average error (MAE)", ui.n(s1["MAE"]), "meals per day")
-with c2:
-    ui.stat("R²", f"{s1['R2']:.3f}", "the noise in the data caps it at about 0.88")
-with c3:
-    ui.stat("Better than the baseline by", f"{1 - s1['MAE'] / naive['MAE']:.0%}", f"same weekday last week, MAE {ui.n(naive['MAE'])}")
-with c4:
-    ui.stat("Training", f"{tune['Total time (s)'].iloc[0] / tune['Total time (s)'].iloc[1]:.1f}× faster",
-            "than tuning the whole stack with a grid search, as in Seyam et al. (2025)")
+with st.container(key="bento_performance"):
+    c1, c2, c3, c4 = st.columns(4)
+    with c1:
+        ui.stat("Average error (MAE)", ui.n(s1["MAE"]), "meals per day")
+    with c2:
+        ui.stat("R²", f"{s1['R2']:.3f}", "the noise in the data caps it at about 0.88")
+    with c3:
+        ui.stat("Better than the baseline by", f"{1 - s1['MAE'] / naive['MAE']:.0%}", f"same weekday last week, MAE {ui.n(naive['MAE'])}")
+    with c4:
+        ui.stat("Training", f"{tune['Total time (s)'].iloc[0] / tune['Total time (s)'].iloc[1]:.1f}× faster",
+                "than tuning the whole stack with a grid search, as in Seyam et al. (2025)")
 
 st.markdown("#### What this project adds")
 st.caption("It replicates the stacking ensemble of Seyam et al. (2025) on a made-up university-canteen dataset, then improves "
            "it in three ways (research objectives, RO).")
+ui.entrance("performance", ["card_ro1", "card_ro2", "card_ro3"])
 r1, r2, r3 = st.columns(3)
 with r1, st.container(key="card_ro1"):
     ui.html(f'<div class="stat flat"><div class="label">RO1 · Faster training</div><div class="value">{tune["Total time (s)"].iloc[0] / tune["Total time (s)"].iloc[1]:.1f}× faster</div></div>')
+    # Total training time of Stacking 1 with each way of tuning its final step, as a race on the first visit
+    first = "race_seen" not in st.session_state
+    st.session_state["race_seen"] = True
+    ui.race([("Grid search around the whole stack", tune["Total time (s)"].iloc[0], False),
+             ("RidgeCV", tune["Total time (s)"].iloc[1], True)], animate=first)
     st.markdown("The stack's final step is tuned with RidgeCV instead of a grid search that retrains the whole stack. "
                 "Same forecasts. See the Training time tab.")
 with r2, st.container(key="card_ro2"):
-    ui.html('<div class="stat flat"><div class="label">RO2 · Other food sectors</div><div class="value">3 more datasets</div></div>')
+    ui.html('<div class="stat flat"><div class="label">RO2 · Other datasets</div><div class="value">3 more datasets</div></div>')
     st.markdown("Canteen waste, meal delivery and restaurant waste, in the project notebooks. The stacks beat every single "
                 "model on meal delivery; the canteen-waste data had no pattern any model could learn.")
 with r3, st.container(key="card_ro3"):
