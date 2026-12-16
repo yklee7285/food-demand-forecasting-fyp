@@ -146,7 +146,7 @@ with drivers:
     elif st.button("Run LIME", key="lime"):
         hist = model.history()
         cond = model.conditions(lday, hist.loc[hist.index < pd.Timestamp(lday), m["target"]].astype(float))
-        with st.spinner("Running LIME..."):
+        with st.spinner("Running LIME for this day (a few seconds)...", show_time=True):
             st.dataframe(model.lime_table(cond).round(1), hide_index=True, width="stretch")
         st.caption("LIME changes each one-hot column on its own, so its conditions use the scaled inputs and only its top "
                    "variables are compared with SHAP's.")

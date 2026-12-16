@@ -58,7 +58,8 @@ def upload():
     st.download_button("Example file", store.upload_template(), "example_sales.csv", "text/csv", key="upload_example")
     if file is not None:
         try:
-            days = with_plans(store.read_upload(file), ss.get("level", 80) / 100)
+            with st.spinner("Checking the file and working out each day's plan..."):
+                days = with_plans(store.read_upload(file), ss.get("level", 80) / 100)
         except ValueError as err:
             st.error(str(err))
             return
@@ -75,7 +76,8 @@ def day_card(day):
               "How it went:", insights.compare(row))
     prepared = row["Prepared"] if pd.notna(row["Prepared"]) else row["Plan"]
     cond = model.conditions(day, store.sales(), period=row["Period"])
-    base, contrib = ui.explain(tuple(cond.items()))
+    with st.spinner("Working out the reasons for this day..."):
+        base, contrib = ui.explain(tuple(cond.items()))
     paper, side = st.columns([1, 1], gap="large")
     with paper:
         ui.receipt(day, [("Forecast", ui.n(insights.rnd(row["Expected"], 10))), ("Plan", ui.n(row["Plan"])),

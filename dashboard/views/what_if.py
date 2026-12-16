@@ -113,8 +113,9 @@ with right:
         ui.count_up()
     with st.container(key="card_changed"):
         st.markdown("#### What changed")
-        _, rc = ui.explain(tuple(real.items()))
-        _, sc = ui.explain(tuple(scenario.items()))
+        with st.spinner("Comparing your scenario with the real conditions..."):
+            _, rc = ui.explain(tuple(real.items()))
+            _, sc = ui.explain(tuple(scenario.items()))
         changed = [v for v in rc.index if abs(sc[v] - rc[v]) >= 5]
         show_all = st.toggle("Show all conditions", key="wi_all")
         keep = list(rc.index) if show_all else changed

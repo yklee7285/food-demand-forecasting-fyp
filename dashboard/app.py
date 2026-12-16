@@ -5,15 +5,17 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import insights  # noqa: E402
-import model  # noqa: E402
-import store  # noqa: E402
-import ui  # noqa: E402
-
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 st.set_page_config(page_title="PlatePlan · Canteen meal forecast", page_icon=str(HERE / "assets" / "icon.svg"), layout="wide",
                    initial_sidebar_state="collapsed")
+# The first visit loads the libraries and the saved model behind a message; later visits reuse them and show no message
+with st.spinner("Getting PlatePlan ready: loading the forecast model..."):
+    import insights  # noqa: E402
+    import model  # noqa: E402
+    import store  # noqa: E402
+    import ui  # noqa: E402
+    model.base_models()
 ui.style()
 st.logo(str(HERE / "assets" / "logo.svg"), icon_image=str(HERE / "assets" / "icon.svg"), size="large")
 

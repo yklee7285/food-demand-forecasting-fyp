@@ -33,7 +33,8 @@ def board():
     expected = fc * (1 + adjustment / 100)
     lo, hi = insights.likely_range(expected)
     prepare = insights.plan(fc, level / 100, adjustment)
-    _, contrib = ui.explain(tuple(cond.items()))
+    with st.spinner("Updating the kitchen screen..."):
+        _, contrib = ui.explain(tuple(cond.items()))
 
     t1, t2 = st.columns([3, 1], vertical_alignment="center")
     t1.markdown(f'<div class="kitchen"><div class="lab">PlatePlan · Kitchen display</div>'

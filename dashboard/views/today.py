@@ -169,6 +169,7 @@ with right, st.container(key="card_week"):
     with week_slot.container():
         ui.outlook(outlook, day, today_why)
     st.caption("Point at or tap a day for its likely range and reasons. Later days are a rough guide.")
+    week_wait = st.empty()
 
 sheet = insights.prep_sheet(day, cond["Academic_Period"], prepare, expected, lo, hi, why, level / 100, adjustment, note,
                             outlook.iloc[1:])
@@ -229,7 +230,8 @@ with st.container(key="card_record"):
             for p in problems:
                 st.error(p)
         else:
-            store.save(day, sold, prepared, fc, prepare, adjustment, day_note, period=cond["Academic_Period"], ran_out=ran_out)
+            with st.spinner(f"Saving the sales for {day:%a %d %b}..."):
+                store.save(day, sold, prepared, fc, prepare, adjustment, day_note, period=cond["Academic_Period"], ran_out=ran_out)
             used = prepared if prepared is not None else prepare
             low = not ran_out and sold < used and used - sold <= play.LOW_WASTE * used
             if st.session_state.get("auto_walk", True):
@@ -292,6 +294,7 @@ with st.expander("What pushed today's number up or down"):
 
 # Reasons for the later days of the week ahead are worked out last, so the rest of the page is ready first
 conds = play.week_conditions(outlook, sales, period=period)
-today_why.update({d: play.reason_text(ui.explain(tuple(c.items()))[1], c) for d, c in conds.items() if d != day})
+with week_wait, st.spinner("Working out the reasons for the rest of the week..."):
+    today_why.update({d: play.reason_text(ui.explain(tuple(c.items()))[1], c) for d, c in conds.items() if d != day})
 with week_slot.container():
     ui.outlook(outlook, day, today_why)
