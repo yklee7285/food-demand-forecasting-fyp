@@ -19,4 +19,5 @@ old/
 
 # Dashboard: local environment and recorded days
 .venv/
+.venv-nb/
 dashboard/data/

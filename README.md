@@ -50,10 +50,12 @@ The Kaggle datasets belong to their original authors and are included only so th
 
 Click an "Open in Colab" button above. The notebooks load the data from this repository automatically.
 
-To run locally:
+To run locally (Python 3.13, the versions that produced the saved outputs):
 
 ```bash
 git clone https://github.com/yklee7285/food-demand-forecasting-fyp.git
 cd food-demand-forecasting-fyp
-pip install -r requirements.txt
+pip install -r requirements.txt jupyter
 ```
+
+Each notebook prints the computer and library versions it was run with near the top, so its training times can be read with them. Colab works for opening and running the notebooks, but its library versions differ, so LSTM results and training times may not match the saved outputs.
