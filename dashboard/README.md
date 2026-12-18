@@ -35,15 +35,6 @@ counting numbers use `components.html`, which newer Streamlit versions remove.
 
 The dashboard can be hosted free on Streamlit Community Cloud from the public GitHub repository: create an app, choose this repository, set the main file to `dashboard/app.py` and choose Python 3.13 in the advanced settings. Recorded days are lost whenever the hosted app restarts, so use it for demonstrations only.
 
-## Docker (optional)
-
-```bash
-docker build -f dashboard/Dockerfile -t canteen-dashboard .
-docker run -p 8501:8501 canteen-dashboard
-```
-
-Then open http://localhost:8501.
-
 ## Updating the model
 
 Rerun `canteen_methodology_improved.ipynb`; its last section rewrites `artifacts/`. Keep the library versions in `requirements.txt`, because the saved models only load reliably with the same scikit-learn version.
