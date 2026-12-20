@@ -58,4 +58,6 @@ cd food-demand-forecasting-fyp
 pip install -r requirements.txt jupyter
 ```
 
+The report's charts and diagrams can be redrawn from the saved outputs with `python report_figures/make_figures.py`.
+
 Each notebook prints the computer and library versions it was run with near the top, so its training times can be read with them. Colab works for opening and running the notebooks, but its library versions differ, so LSTM results and training times may not match the saved outputs.
