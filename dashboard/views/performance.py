@@ -31,7 +31,7 @@ with st.container(key="bento_performance"):
         ui.stat("Better than the baseline by", f"{1 - s1['MAE'] / naive['MAE']:.0%}", f"same weekday last week, MAE {ui.n(naive['MAE'])}")
     with c4:
         ui.stat("Training", f"{tune['Total time (s)'].iloc[0] / tune['Total time (s)'].iloc[1]:.1f}× faster",
-                "than tuning the whole stack with a grid search, as in Seyam et al. (2025)")
+                "than tuning the whole stack with a grid search, as reconstructed from Seyam et al. (2025)")
 
 st.markdown("#### What this project adds")
 st.caption("It replicates the stacking ensemble of Seyam et al. (2025) on a made-up university-canteen dataset, then improves "
