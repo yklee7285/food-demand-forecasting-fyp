@@ -34,7 +34,7 @@ with st.container(key="bento_performance"):
                 "than tuning the whole stack with a grid search, as reconstructed from Seyam et al. (2025)")
 
 st.markdown("#### What this project adds")
-st.caption("It replicates the stacking ensemble of Seyam et al. (2025) on a made-up university-canteen dataset, then improves "
+st.caption("It replicates the stacking ensemble of Seyam et al. (2025) on a synthetic university-canteen dataset, then improves "
            "it in three ways (research objectives, RO).")
 ui.entrance("performance", ["card_ro1", "card_ro2", "card_ro3"])
 r1, r2, r3 = st.columns(3)

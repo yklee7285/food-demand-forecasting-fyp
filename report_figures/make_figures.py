@@ -1,5 +1,5 @@
 # Report figures
-# Draws the figures for the report from the saved notebook outputs and the dashboard's exported files.
+# Draws the generated figures for the report from the saved notebook outputs and the dashboard's exported files.
 # Run from the repository's main folder:  python report_figures/make_figures.py
 # The PNG files are written to this folder.
 
@@ -36,42 +36,49 @@ def save(fig, name):
 
 # ---------------- Figure 3.3: meta-learner tuning diagram ----------------
 def tuning_diagram():
-    fig, ax = plt.subplots(figsize=(10, 5.6), dpi=200)
-    ax.set_xlim(0, 100); ax.set_ylim(-4, 56); ax.axis("off")
+    fig, ax = plt.subplots(figsize=(10, 6.2), dpi=200)
+    ax.set_xlim(0, 100); ax.set_ylim(-5, 62); ax.axis("off")
 
-    def box(x, y, w, h, txt, ec, fc="white", fs=9, bold=False, tc="#1a1a1a"):
-        # Rounded box with centred text
+    def box(x, y, w, h, txt, ec, count=None, fc="white", fs=9, bold=False, tc="#1a1a1a"):
+        # Rounded box with its text on the left and the number of trainings it adds on the right
         ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.4,rounding_size=1.2", ec=ec, fc=fc, lw=1.4))
-        ax.text(x + w / 2, y + h / 2, txt, ha="center", va="center", fontsize=fs, color=tc,
+        tx = x + (w - 9) / 2 if count else x + w / 2
+        ax.text(tx, y + h / 2, txt, ha="center", va="center", fontsize=fs, color=tc,
                 weight="bold" if bold else "normal", linespacing=1.35)
+        if count:
+            ax.text(x + w - 4.5, y + h / 2, count, ha="center", va="center", fontsize=10, color=ec, weight="bold")
 
     def arrow(x, y1, y2, c):
         # Downward arrow between two boxes
         ax.add_patch(FancyArrowPatch((x, y1), (x, y2), arrowstyle="-|>", mutation_scale=12, color=c, lw=1.3))
 
-    # Left: alpha tuned by a grid search that rebuilds the whole stack
-    ax.text(24, 53.5, "Replication: GridSearchCV around the stack", ha="center", fontsize=11, weight="bold", color=NAVY)
-    ax.add_patch(FancyBboxPatch((2, 19), 44, 30, boxstyle="round,pad=0.4,rounding_size=1.5", ec=NAVY, fc="#eef0f8", lw=1.2, ls="--"))
-    ax.text(24, 46.3, "Repeated 25 times (5 alpha values × 5 outer folds)", ha="center", fontsize=8.5, color=NAVY, style="italic")
-    box(5, 33, 38, 9, "Rebuild the whole stack:\ntrain RF, XGBoost and SVR\non 5 inner folds + 1 final fit", NAVY)
-    arrow(24, 33, 29.5, NAVY)
-    box(5, 21.5, 38, 7, "Fit Ridge(alpha) and score MAE\non the outer fold", NAVY)
-    arrow(24, 19, 15.5, NAVY)
-    box(5, 8, 38, 7, "Refit the whole stack with the best alpha\n(5 folds + 1 final fit)", NAVY)
-    box(6, 0.6, 36, 4.6, "156 trainings each for RF, XGBoost and SVR", NAVY, fc=NAVY, fs=9.5, bold=True, tc="white")
-    ax.text(24, -2.6, "In Stacking 2, the LSTM is trained once and reused in every fit", ha="center", fontsize=8.5, color=NAVY, style="italic")
+    # Trainings of each base model (RF, XGBoost, SVR) are counted down each column
+    # Left: the grid search builds the whole stack again for every alpha value and fold
+    ax.text(24, 59.5, "Replication: GridSearchCV around the stack", ha="center", fontsize=11, weight="bold", color=NAVY)
+    ax.text(24, 56.3, "Trainings of each base model", ha="center", fontsize=8.5, color=NAVY, style="italic")
+    ax.add_patch(FancyBboxPatch((2, 23), 44, 30, boxstyle="round,pad=0.4,rounding_size=1.5", ec=NAVY, fc="#eef0f8", lw=1.2, ls="--"))
+    ax.text(24, 50.3, "Repeated 25 times: 5 alpha values × 5 folds", ha="center", fontsize=9, color=NAVY, weight="bold")
+    box(5, 37, 38, 10, "Build the whole stack:\ntrain each base model on\n5 folds, then once on all data", NAVY, "6")
+    arrow(24, 37, 33.5, NAVY)
+    box(5, 25.5, 38, 7, "Test one alpha value\nand record its error", NAVY, "0")
+    ax.text(24, 19.8, "25 rounds × 6 trainings = 150", ha="center", fontsize=9, color=NAVY, weight="bold")
+    arrow(24, 18.5, 16, NAVY)
+    box(5, 8.5, 38, 7, "Build the whole stack again\nwith the best alpha", NAVY, "+6")
+    box(6, 0.6, 36, 4.6, "150 + 6 = 156 trainings", NAVY, fc=NAVY, fs=10, bold=True, tc="white")
+    ax.text(24, -3.4, "In Stacking 2, the LSTM is trained once and reused", ha="center", fontsize=8.5, color=NAVY, style="italic")
 
-    # Right: alpha chosen by RidgeCV from the out-of-fold predictions
-    ax.text(76, 53.5, "Improved: RidgeCV inside the stack", ha="center", fontsize=11, weight="bold", color=PURPLE)
-    box(57, 38, 38, 9, "Train RF, XGBoost, SVR (and LSTM)\non 5 folds once to get\nout-of-fold predictions", PURPLE)
-    arrow(76, 38, 33.5, PURPLE)
-    box(57, 24, 38, 9, "RidgeCV scores the same 5 alpha values\nby exact leave-one-out on the\nout-of-fold predictions (no retraining)", PURPLE)
-    arrow(76, 24, 19.5, PURPLE)
-    box(57, 10.5, 38, 8, "Final fit of each base model\non the whole training set", PURPLE)
-    box(61, 0.6, 30, 4.6, "6 trainings per base model", PURPLE, fc=PURPLE, fs=9.5, bold=True, tc="white")
-    ax.text(76, -2.6, "In Stacking 2, the LSTM is also retrained in every fold", ha="center", fontsize=8.5, color=PURPLE, style="italic")
+    # Right: the stack is built once and RidgeCV tests every alpha value on the same predictions
+    ax.text(76, 59.5, "Improved: RidgeCV inside the stack", ha="center", fontsize=11, weight="bold", color=PURPLE)
+    ax.text(76, 56.3, "Trainings of each base model", ha="center", fontsize=8.5, color=PURPLE, style="italic")
+    box(57, 41, 38, 10, "Train each base model on\n5 folds to get predictions\nfor every training row", PURPLE, "5")
+    arrow(76, 41, 36.5, PURPLE)
+    box(57, 26, 38, 10, "RidgeCV tests all 5 alpha values\non these predictions,\nwithout training again", PURPLE, "0")
+    arrow(76, 26, 21.5, PURPLE)
+    box(57, 12.5, 38, 8.5, "Train each base model\nonce on all training data", PURPLE, "+1")
+    box(61, 0.6, 30, 4.6, "5 + 1 = 6 trainings", PURPLE, fc=PURPLE, fs=10, bold=True, tc="white")
+    ax.text(76, -3.4, "In Stacking 2, the LSTM is also trained in each fold", ha="center", fontsize=8.5, color=PURPLE, style="italic")
 
-    ax.plot([50, 50], [2, 52], color="#c9c9d6", lw=1)
+    ax.plot([50, 50], [2, 58], color="#c9c9d6", lw=1)
     save(fig, "fig3_3_tuning.png")
 
 
@@ -176,26 +183,66 @@ def training_time_chart():
     save(fig, "fig4_3_training_time.png")
 
 
-# ---------------- Figure 4.4: global SHAP importance of Stacking 1 ----------------
+# ---------------- Figure 4.4: global SHAP importance of both stacks ----------------
 NAMES = {"Academic_Period": "Academic period", "Weekend_Status": "Weekend status", "Day_of_Week": "Day of week",
          "Month": "Month", "Price_per_meal": "Price per meal", "Quantity_last_day": "Meals sold, previous day",
-         "Quantity_last_two_days": "Meals sold, last 2 days", "Quantity_last_week": "Meals sold, last 6 days"}
+         "Quantity_last_two_days": "Meals sold, last 2 days", "Quantity_last_week": "Meals sold, last 6 days",
+         "LSTM window (previous 10 days)": "LSTM window, previous 10 days"}
 
 
 def shap_chart():
     imp = pd.read_csv(ART / "global_importance.csv", header=[0, 1], index_col=0)
     g = pd.DataFrame({"Input": [NAMES.get(v, v) for v in imp.index],
-                      "Meals": imp[("Mean |SHAP| (meals)", "Stacking 1")].to_numpy(),
-                      "Share": imp[("Share (%)", "Stacking 1")].to_numpy()})
-    g = g[g["Meals"] > 0].sort_values("Meals")
+                      "S1": imp[("Share (%)", "Stacking 1")].to_numpy(),
+                      "S2": imp[("Share (%)", "Stacking 2")].to_numpy()})
+    g = g.sort_values("S2")                                            # largest input at the top
 
-    fig, ax = plt.subplots(figsize=(8, 3.4), dpi=200)
-    ax.barh(g["Input"], g["Meals"], color=PURPLE)
-    for y, (m, s) in enumerate(zip(g["Meals"], g["Share"])):
-        ax.text(m + g["Meals"].max() * 0.01, y, f"{m:,.0f} meals ({s:.1f} %)", va="center", fontsize=8)
-    ax.set_xlabel("Mean absolute SHAP value (meals)")
-    ax.set_xlim(0, g["Meals"].max() * 1.25)
+    fig, ax = plt.subplots(figsize=(8, 4.2), dpi=200)
+    y, h = np.arange(len(g)), 0.38
+    ax.barh(y + h / 2, g["S1"], h, color=PURPLE, label="Stacking 1")
+    ax.barh(y - h / 2, g["S2"], h, color=GREY, label="Stacking 2")
+    for i, (a1, a2) in enumerate(zip(g["S1"], g["S2"])):
+        if a1 > 0:                                                      # Stacking 1 has no LSTM window
+            ax.text(a1 + 0.6, i + h / 2, f"{a1:.1f} %", va="center", fontsize=7.5)
+        ax.text(a2 + 0.6, i - h / 2, f"{a2:.1f} %", va="center", fontsize=7.5)
+    ax.set_yticks(y); ax.set_yticklabels(g["Input"])
+    ax.set_xlabel("Share of all SHAP contributions (%)")
+    ax.set_xlim(0, max(g["S1"].max(), g["S2"].max()) * 1.18)
+    ax.legend(frameon=False, fontsize=8, loc="lower right")
     save(fig, "fig4_4_shap.png")
+
+
+# ---------------- Figure 4.5: SHAP explanation of one forecast ----------------
+def shap_day_chart(day="2026-08-07"):
+    shap = pd.read_csv(ART / "shap_test_stacking1.csv", parse_dates=["Timestamp"]).set_index("Timestamp")
+    sold = pd.read_csv(ART / "test_predictions.csv", parse_dates=["Timestamp"]).set_index("Timestamp").loc[day, "Actual"]
+    row = shap.loc[day]
+    base = row["base_value"]
+    parts = row.drop("base_value")
+    ordered = parts.sort_values(key=abs, ascending=False)               # every input, largest effect first
+    steps = [(NAMES.get(k, k), v) for k, v in ordered.items()]
+    forecast = base + parts.sum()
+
+    labels = ["Typical\nday"] + [s[0].replace(", ", ",\n").replace(" ", "\n", 1) if "," not in s[0] else s[0].replace(", ", ",\n") for s in steps] + ["Forecast"]   # labels on two lines
+    fig, ax = plt.subplots(figsize=(10, 3.9), dpi=200)
+    ax.bar(0, base, color=GREY)
+    ax.text(0, base + 60, f"{base:,.0f}", ha="center", fontsize=8)
+    level = base
+    for i, (name, v) in enumerate(steps, start=1):                     # each bar starts where the previous one ended
+        ax.bar(i, v, bottom=level, color=PURPLE if v > 0 else "#c2410c")
+        ax.text(i, max(level, level + v) + 60, f"{v:+,.0f}".replace("-", "\u2212"), ha="center", fontsize=8)
+        level += v
+    n = len(steps) + 1
+    ax.bar(n, forecast, color=PURPLE)
+    ax.text(n, forecast + 60, f"{forecast:,.0f}", ha="center", fontsize=8, weight="bold")
+    ax.axhline(sold, color=NAVY, ls="--", lw=1)
+    ax.text(-0.5, sold + 60, f"Actually sold: {sold:,.0f}", va="bottom", fontsize=8, color=NAVY)
+    ax.set_xticks(range(n + 1)); ax.set_xticklabels(labels, fontsize=7.5)
+    ax.set_ylim(base * 0.8, max(sold, forecast) * 1.06)
+    ax.set_xlim(-0.6, n + 0.6)
+    ax.set_ylabel("Meals")
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, p: f"{v:,.0f}"))
+    save(fig, "fig4_5_shap_day.png")
 
 
 if __name__ == "__main__":
@@ -203,3 +250,4 @@ if __name__ == "__main__":
     forecast_chart()
     training_time_chart()
     shap_chart()
+    shap_day_chart()

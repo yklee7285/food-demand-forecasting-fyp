@@ -59,7 +59,7 @@ with st.container(key="card_overall"):
                 f"instead of {ui.n(plain['Leftover meals'])}), but food runs out on "
                 f"{int(len(out) - plan['Days with enough food'])} days instead of {int(len(out) - plain['Days with enough food'])}. "
                 "The safety margin trades extra leftovers for far fewer days without enough food.")
-    st.caption("Simulated on the made-up sales used for this demonstration, where every customer is counted even on days "
+    st.caption("Simulated on the synthetic sales used for this demonstration, where every customer is counted even on days "
                "food ran out. Less food waste supports UN Sustainable Development Goal 12.3 (halve food waste by 2030).")
 
 st.markdown("### Day by day")
